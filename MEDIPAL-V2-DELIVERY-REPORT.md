@@ -16,7 +16,7 @@ Spec: `_# MEDIPAL….txt` (Refurbishment V2.0, §1–§20)
 | Native Android companion (§4) | **Source complete, NOT compiled** — no Android toolchain here |
 | §11 Digital Health Locker, §12 Family Safety Dashboard | **Implemented**, tested |
 | GitHub deployment | **Committed + pushed** (feature branch + backup branch) |
-| Vercel deployment | **Config committed; NOT deployed** — no Vercel credentials in this environment |
+| Vercel deployment | **V2.0 preview live & public**; production still on the pre-refurbishment build |
 
 Nothing in this report is asserted unless it was observed. Where a step could not
 be completed, it is listed under **Known limitations** with the exact reason.
@@ -44,12 +44,20 @@ is preserved on `backup/pre-refurbishment-v2`.
 
 | Surface | URL | State |
 | --- | --- | --- |
-| Production web | — | **Not deployed.** No Vercel CLI and no `VERCEL_TOKEN` in this environment. |
+| **V2.0 preview (public)** | `https://medipal-git-refurbishment-v20-docunexus.vercel.app` | Live — serves this work (`refurbishment-v2.0`) |
+| Production | `https://medipal-docunexus.vercel.app` | Live but still on the **pre-refurbishment** commit `fb6b8b4` |
+| Production alias | `https://medipal-chi.vercel.app` | Same as above |
+| Vercel project | `docunexus/medipal` (`prj_rgMrq1PpVnVIRHLWALmXVM5UgZhg`) | Linked via `vercel link` |
 | GitHub branch | `https://github.com/abhishekjhax63/medipal/tree/refurbishment-v2.0` | Live |
 | Public tracking link format | `https://<your-domain>/track/:token` | Implemented; base URL is set by `EMERGENCY_TRACKING_BASE_URL` |
 
-A `vercel.json` is committed so the web app deploys with **one command once
-credentials exist** — see §10.
+The GitHub ↔ Vercel integration is active, so each push to `refurbishment-v2.0`
+rebuilds the preview automatically. Deployment Protection (Vercel Authentication)
+was turned **off** on the project so the URLs are publicly reachable.
+
+Promoting V2.0 to the production domain was **not** done — that is a deliberate
+one-command step (`vercel --prod`, or merging `refurbishment-v2.0` into `main`),
+left for you to trigger.
 
 ### 2.3 Android APK
 
@@ -204,13 +212,23 @@ strongest axis of the raw acceleration (`dominantSign`), which correctly detects
 real shake while still rejecting a steady push or a constant vibration. The new
 unit tests lock this behaviour in.
 
+A second defect was found only after deploying: the SPA fallback in `vercel.json`
+used `"source": "/((?!api/).*)"`. Vercel compiles `rewrites.source` with
+path-to-regexp, which does not accept a bare negative-lookahead group, so the
+rule was silently dropped and **every deep route 404'd** (`/sos`, `/blood-bank`,
+`/sos/locker`, …) while `/` worked — easy to miss. The pattern is now
+`"/:path((?!api/).*)"` (a named parameter with a custom regex), which Vercel
+accepts: deep routes return `200`, and `/api/*` still returns a real `404`
+instead of being swallowed into `index.html`.
+
 ---
 
 ## 9. Known limitations (honest)
 
-1. **No Vercel production URL.** Neither the Vercel CLI nor a `VERCEL_TOKEN`
-   exists in this environment, so nothing was deployed. `vercel.json` is
-   committed; deployment is one command once credentials are supplied (§10).
+1. **The production domain still serves the old build.** V2.0 is live and public
+   on the branch preview, but `medipal-docunexus.vercel.app` was left on the
+   pre-refurbishment commit on purpose. Promotion is one command
+   (`vercel --prod`) or one merge into `main`.
 2. **No Android APK.** No Gradle, no Android SDK, and JDK 26 ≠ the project's
    JDK 17 target. The `android/` sources are complete but **never compiled**;
    treat them as unverified until built on a real toolchain.
