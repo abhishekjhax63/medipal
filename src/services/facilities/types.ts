@@ -90,8 +90,8 @@ export type FacilityDirectoryStatus = {
   readonly policy: string;
 };
 
-/** The radius options offered by the UI, in kilometres. */
-export const RADIUS_OPTIONS_KM = [5, 10, 25, 50] as const;
+/** The radius options offered by the UI, in kilometres (spec §3: 2/5/10/25/50). */
+export const RADIUS_OPTIONS_KM = [2, 5, 10, 25, 50] as const;
 
 /** `4.2 km away`, or `null` when the origin was never supplied. */
 export function formatFacilityDistance(metres: number | null | undefined): string | null {

@@ -26,6 +26,13 @@ export const aiCapabilities = Object.freeze({
   text: aiConfigured,
   images: aiConfigured && config.ai.supportsImages,
   videoFrames: aiConfigured && config.ai.supportsImages && config.ai.supportsVideoFrames,
+  /**
+   * A PDF is sent to the provider as a document part, so it needs the same
+   * multimodal entitlement as an image. Reported separately because the AI
+   * Prescription Scanner and Report Decoder must be able to tell the browser
+   * whether a PDF upload will be analysed at all.
+   */
+  documents: aiConfigured && config.ai.supportsImages,
 });
 
 export const REQUEST_TIMEOUT_MS = 120_000;
@@ -45,8 +52,15 @@ const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const MAX_VIDEO_SECONDS = 90;
 const MAX_VIDEO_FRAMES = 8;
+/**
+ * A scanned prescription or lab report is commonly a 1–10 MB PDF, so documents
+ * get their own ceiling. It is deliberately below the total cap: one PDF per
+ * message keeps a single provider call inside the request timeout.
+ */
+const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+const DOCUMENT_TYPES = new Set(["application/pdf"]);
 
 const SYSTEM_PROMPT = [
   "You are MEDIPAL AI, a careful healthcare-information assistant used in a public web app.",
@@ -85,13 +99,18 @@ function looksLikeVideo(buffer, mimeType) {
   return buffer.subarray(4, 8).toString("ascii") === "ftyp";
 }
 
+/** A real PDF begins with the `%PDF-` magic; the extension alone is not trusted. */
+function looksLikePdf(buffer) {
+  return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
 function safeFileName(value, fallback) {
   const name = basename(typeof value === "string" ? value : fallback).replace(/[^a-zA-Z0-9._-]/g, "_");
   return name.slice(0, 100) || fallback;
 }
 
 function extensionFor(mimeType) {
-  return { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov" }[mimeType] || ".bin";
+  return { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov", "application/pdf": ".pdf" }[mimeType] || ".bin";
 }
 
 function run(command, args, timeoutMs) {
@@ -147,12 +166,14 @@ async function extractFrames(attachment) {
 }
 
 async function normaliseAttachments(rawAttachments) {
-  if (rawAttachments === undefined || rawAttachments === null) return { images: [], videoNotes: [] };
+  if (rawAttachments === undefined || rawAttachments === null) return { images: [], documents: [], videoNotes: [] };
   if (!Array.isArray(rawAttachments)) throw new HttpError(400, "Attachments must be a list.", "INVALID_ATTACHMENT");
-  if (rawAttachments.length > MAX_IMAGES + 1) throw new HttpError(400, "Too many attachments in one message.", "INVALID_ATTACHMENT");
+  if (rawAttachments.length > MAX_IMAGES + 3) throw new HttpError(400, "Too many attachments in one message.", "INVALID_ATTACHMENT");
   const images = [];
+  const documents = [];
   const videoNotes = [];
   let videoCount = 0;
+  let documentCount = 0;
   let totalBytes = 0;
   for (const raw of rawAttachments) {
     const attachment = asObject(raw);
@@ -168,6 +189,11 @@ async function normaliseAttachments(rawAttachments) {
       if (!IMAGE_TYPES.has(parsed.mimeType) || parsed.buffer.length > MAX_IMAGE_BYTES || !looksLikeImage(parsed.buffer, parsed.mimeType)) throw new HttpError(400, "Images must be valid JPG, PNG, or WEBP files under 5 MB.", "INVALID_IMAGE");
       images.push(parsed.dataUrl);
       if (images.length > MAX_IMAGES) throw new HttpError(400, `Attach up to ${MAX_IMAGES} images at once.`, "TOO_MANY_IMAGES");
+    } else if (kind === "document") {
+      if (!DOCUMENT_TYPES.has(parsed.mimeType) || parsed.buffer.length > MAX_DOCUMENT_BYTES || !looksLikePdf(parsed.buffer)) throw new HttpError(400, "Documents must be valid PDF files under 15 MB.", "INVALID_DOCUMENT");
+      documentCount += 1;
+      if (documentCount > 1) throw new HttpError(400, "Attach one PDF per message.", "TOO_MANY_DOCUMENTS");
+      documents.push({ dataUrl: parsed.dataUrl, name: safeFileName(attachment.name, "document.pdf") });
     } else if (kind === "video") {
       if (!VIDEO_TYPES.has(parsed.mimeType) || parsed.buffer.length > MAX_VIDEO_BYTES || !looksLikeVideo(parsed.buffer, parsed.mimeType)) throw new HttpError(400, "Videos must be valid MP4, WEBM, or MOV files under 20 MB.", "INVALID_VIDEO");
       videoCount += 1;
@@ -179,8 +205,8 @@ async function normaliseAttachments(rawAttachments) {
       throw new HttpError(400, "Unsupported attachment type.", "INVALID_ATTACHMENT");
     }
   }
-  if (images.length && !config.ai.supportsImages) throw new HttpError(503, "Image and video analysis are not enabled for the configured AI model.", "VISION_NOT_CONFIGURED");
-  return { images, videoNotes };
+  if ((images.length || documents.length) && !config.ai.supportsImages) throw new HttpError(503, "Image and document analysis are not enabled for the configured AI model.", "VISION_NOT_CONFIGURED");
+  return { images, documents, videoNotes };
 }
 
 async function normaliseMessages(input) {
@@ -190,10 +216,18 @@ async function normaliseMessages(input) {
     const message = asObject(entry);
     if (!message || !["user", "assistant"].includes(message.role)) continue;
     const content = typeof message.content === "string" ? message.content.trim().slice(0, 8_000) : "";
-    const attachments = message.role === "user" ? await normaliseAttachments(message.attachments) : { images: [], videoNotes: [] };
-    if (!content && !attachments.images.length) continue;
-    if (attachments.images.length) {
-      const parts = [{ type: "text", text: [content || "Please explain what is visible in these attachments.", ...attachments.videoNotes].join("\n\n") }, ...attachments.images.map((url) => ({ type: "image_url", image_url: { url } }))];
+    const attachments = message.role === "user" ? await normaliseAttachments(message.attachments) : { images: [], documents: [], videoNotes: [] };
+    if (!content && !attachments.images.length && !attachments.documents.length) continue;
+    if (attachments.images.length || attachments.documents.length) {
+      const parts = [
+        { type: "text", text: [content || "Please explain what is visible in these attachments.", ...attachments.videoNotes].join("\n\n") },
+        ...attachments.images.map((url) => ({ type: "image_url", image_url: { url } })),
+        // A PDF is sent as a `file` part. Google's OpenAI-compatibility surface
+        // accepts this shape and reads the document natively; a provider that
+        // does not support it fails the call loudly rather than silently
+        // returning an answer about nothing.
+        ...attachments.documents.map((document) => ({ type: "file", file: { filename: document.name, file_data: document.dataUrl } })),
+      ];
       messages.push({ role: message.role, content: parts });
     } else {
       messages.push({ role: message.role, content });
@@ -411,4 +445,58 @@ export async function requestChat(rawMessages, onChunk) {
   }
 
   onChunk({ reply: fullReply, done: true, model: config.ai.model });
+}
+
+/**
+ * A single, non-streaming completion. This is the one entry point the AI
+ * scanners (§5–§8) use, so Medicine, Prescription, Report and Skin analysis all
+ * share the same provider, the same retry/deadline policy and the same
+ * attachment normalisation as the AI Doctor — there is exactly one AI
+ * integration in MEDIPAL, not five.
+ *
+ * `rawMessages` uses the same `{ role, content, attachments }` shape as
+ * `requestChat`, so an image or PDF is handled identically here.
+ */
+export async function requestCompletion(rawMessages, { systemPrompt, maxTokens = 1_200, temperature = 0.1 } = {}) {
+  if (!aiConfigured) {
+    throw new HttpError(
+      503,
+      "AI analysis is not configured on this server. Set GEMINI_API_KEY, or AI_BASE_URL + AI_API_KEY + AI_MODEL for another OpenAI-compatible provider.",
+      "AI_NOT_CONFIGURED",
+    );
+  }
+  const messages = await normaliseMessages(rawMessages);
+
+  const response = await openCompletionStream({
+    model: config.ai.model,
+    messages: [{ role: "system", content: systemPrompt || SYSTEM_PROMPT }, ...messages],
+    temperature,
+    max_tokens: maxTokens,
+    stream: false,
+  }, Date.now() + REQUEST_TIMEOUT_MS);
+
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => "");
+    console.error(`[medipal] AI provider error ${response.status}: ${errorBody.slice(0, 200)}`);
+    throw new HttpError(502, providerRejectionMessage(response.status), "AI_PROVIDER_ERROR");
+  }
+
+  const raw = await response.text();
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    throw new HttpError(502, "MEDIPAL AI returned a response MEDIPAL could not read. Please try again.", "AI_EMPTY_RESPONSE");
+  }
+
+  const text = extractReply(payload);
+  if (!text) {
+    const finish = payload?.choices?.[0]?.finish_reason;
+    if (finish === "content_filter") {
+      throw new HttpError(422, "MEDIPAL AI could not analyse this file. Try a clearer image or a different document.", "AI_CONTENT_FILTERED");
+    }
+    throw new HttpError(502, "MEDIPAL AI returned an empty answer. Please try again.", "AI_EMPTY_RESPONSE");
+  }
+
+  return { text, model: config.ai.model };
 }

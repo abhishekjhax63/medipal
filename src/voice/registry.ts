@@ -14,8 +14,11 @@
  *     can never navigate somewhere the server did not sanction.
  */
 
+import { bedApi } from "@/services/beds/api";
+import { BED_CATEGORIES, BED_CATEGORY_LABEL, type BedCategory } from "@/services/beds/types";
 import { bloodApi } from "@/services/blood/api";
 import { facilityApi } from "@/services/facilities/api";
+import { SCAN_KINDS, SCAN_KIND_META, type ScanKind } from "@/services/scan/types";
 import type { EmergencyContact, EmergencyIncident, EmergencyLocation, EmergencySettings } from "@/services/emergency/types";
 import type { SosOutcome } from "@/context/EmergencyContext";
 import {
@@ -512,6 +515,100 @@ export function createVoiceActions(deps: VoiceActionDeps): Record<VoiceActionNam
         hinglish: "Ab main Hinglish mein jawab dunga.",
       };
       return { summary: ack[language] };
+    },
+
+    async find_hospital_beds(args) {
+      const area = text(args.area);
+      const requested = text(args.category).toLowerCase();
+      const category = (BED_CATEGORIES as readonly string[]).includes(requested) ? (requested as BedCategory) : "";
+      const coords = await resolveCoords(deps, area);
+      if (!area && !coords) return { summary: NO_AREA_NOTE };
+
+      try {
+        const result = await bedApi.search({
+          query: area || undefined,
+          latitude: coords?.latitude,
+          longitude: coords?.longitude,
+          radiusKm: coords ? 15 : undefined,
+          category,
+          limit: 8,
+        });
+        const facilities = result.facilities ?? [];
+        const search = new URLSearchParams();
+        if (area) search.set("q", area);
+        if (category) search.set("category", category);
+        deps.navigate(`/hospital-beds${search.toString() ? `?${search}` : ""}`);
+
+        if (facilities.length === 0) {
+          return {
+            summary: sentence([
+              `I found no hospitals ${area ? `near ${area}` : "near you"}.`,
+              "I have not invented any hospitals.",
+            ]),
+            closePanel: true,
+          };
+        }
+
+        // A hospital may only be described as having beds when it actually
+        // reported a count. Everything else is "call and confirm".
+        const reported = facilities.filter((facility) => (facility.availability?.length ?? 0) > 0);
+        const names = facilities.slice(0, 3).map((facility) => facility.name).filter(Boolean).join(", ");
+        const categoryLabel = category ? BED_CATEGORY_LABEL[category as BedCategory] : "bed";
+
+        if (reported.length === 0) {
+          return {
+            summary: sentence([
+              `I found ${facilities.length} hospital${facilities.length === 1 ? "" : "s"} ${area ? `near ${area}` : "near you"}.`,
+              names ? `They include ${names}.` : "",
+              `None of them has reported ${categoryLabel} availability to MEDIPAL, so I cannot give you a bed count — call the hospital to confirm.`,
+              "I have opened the bed finder with these results.",
+            ]),
+            closePanel: true,
+            data: { count: facilities.length, reported: 0 },
+          };
+        }
+
+        const first = reported[0];
+        const bed = first.availability?.[0];
+        return {
+          summary: sentence([
+            `I found ${facilities.length} hospital${facilities.length === 1 ? "" : "s"} ${area ? `near ${area}` : "near you"}, and ${reported.length} reported ${categoryLabel} availability.`,
+            first.name && bed
+              ? `${first.name} reports ${bed.bedsAvailable !== null ? `${bed.bedsAvailable} free` : "a count it did not break down"}.`
+              : "",
+            "Those counts come from the facilities and change by the hour — confirm by telephone before travelling.",
+            "I have opened the bed finder.",
+          ]),
+          closePanel: true,
+          data: { count: facilities.length, reported: reported.length },
+        };
+      } catch (error) {
+        return { summary: `The bed finder could not be reached: ${(error as Error).message}` };
+      }
+    },
+
+    async open_ai_scanner(args) {
+      const kind = text(args.kind).toLowerCase();
+      if (!(SCAN_KINDS as readonly string[]).includes(kind)) {
+        return { summary: "I can open a scanner for a medicine, a prescription, a medical report or a skin photo. Which one would you like?" };
+      }
+      const meta = SCAN_KIND_META[kind as ScanKind];
+      const reason = text(args.reason);
+      deps.navigate(`/scan?kind=${kind}`);
+      return {
+        summary: sentence([
+          `I opened the ${meta.label}.`,
+          reason ? `You want to check: ${reason.slice(0, 100)}.` : "",
+          "Take or upload the picture there — I cannot read the document myself.",
+          "The scanner reports what it read and what it could not, and it is not a diagnosis.",
+        ]),
+        closePanel: true,
+        data: { kind },
+      };
+    },
+
+    async open_emergency_health_id() {
+      return goTo("/health-id");
     },
   };
 }

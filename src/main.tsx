@@ -14,3 +14,14 @@ createRoot(container).render(
     <App />
   </StrictMode>,
 );
+
+// PWA installability and an offline shell (spec §9, §14). Registered only in a
+// production build so local development never serves a stale cached bundle. A
+// failed registration is non-fatal — the app works without offline support.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      /* Non-fatal: MEDIPAL still runs, just without offline caching. */
+    });
+  });
+}

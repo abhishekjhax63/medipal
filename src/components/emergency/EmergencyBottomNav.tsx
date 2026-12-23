@@ -1,21 +1,20 @@
 /**
  * Mobile navigation for the emergency module, with the SOS action held in the
- * centre (spec §13). Shown below the `md` breakpoint; the floating SOS button
- * covers larger screens.
+ * centre (spec §13, §18). Shown below the `md` breakpoint; the floating SOS
+ * button covers larger screens. The five destinations match spec §18:
+ * Home · Blood Bank · SOS · AI · Profile.
  */
 
 import { NavLink } from "react-router-dom";
-import { FolderLock, Home, PhoneCall, QrCode, Siren, UserPlus, Users } from "lucide-react";
+import { Droplet, Home, Sparkles, Siren, UserRound } from "lucide-react";
 import { useEmergency } from "@/context/EmergencyContext";
-import { EMERGENCY_DIAL_NUMBERS } from "@/lib/emergency/constants";
 import { cn } from "@/lib/cn";
 
 const LINKS = [
   { to: "/", label: "Home", icon: Home, end: true },
-  { to: "/sos/contacts", label: "Contacts", icon: UserPlus },
-  { to: "/sos/profile", label: "Profile", icon: QrCode },
-  { to: "/sos/family", label: "Family", icon: Users },
-  { to: "/sos/locker", label: "Locker", icon: FolderLock },
+  { to: "/blood-bank", label: "Blood", icon: Droplet },
+  { to: "/ai-doctor", label: "AI", icon: Sparkles },
+  { to: "/sos/profile", label: "Profile", icon: UserRound },
 ] as const;
 
 export function EmergencyBottomNav() {
@@ -45,15 +44,6 @@ export function EmergencyBottomNav() {
         {LINKS.slice(2).map((link) => (
           <NavItem key={link.to} {...link} />
         ))}
-
-        <a
-          href={`tel:${EMERGENCY_DIAL_NUMBERS[0].number}`}
-          className="flex flex-col items-center gap-1 px-2 py-1 text-content-secondary"
-          aria-label={`Call ${EMERGENCY_DIAL_NUMBERS[0].number}`}
-        >
-          <PhoneCall className="h-5 w-5" aria-hidden />
-          <span className="text-[0.6rem] font-medium uppercase tracking-[0.14em]">Call</span>
-        </a>
       </div>
     </nav>
   );

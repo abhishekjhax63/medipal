@@ -37,6 +37,9 @@ import { handleEmergencyRoute } from "./emergency.mjs";
 import { handleFamilyRoute } from "./family.mjs";
 import { handleLockerRoute } from "./locker.mjs";
 import { handleVoiceRoute, voiceConfigured } from "./voice.mjs";
+import { handleScanRoute, scanConfigured } from "./scan.mjs";
+import { bedFinderConfigured, handleBedsRoute } from "./beds.mjs";
+import { handleHealthIdRoute } from "./health-id.mjs";
 import { databaseHealth } from "./db.mjs";
 import { enforceRateLimit } from "./rate-limit.mjs";
 
@@ -71,6 +74,9 @@ export async function handleApi(request, response, url) {
         emergencyDatabase: database.status,
         emergencyMessaging: readiness.emergencyMessaging ? "configured" : "not_configured",
         voiceAssistant: voiceConfigured ? "live" : "not_configured",
+        aiScanners: scanConfigured ? "live" : "not_configured",
+        bedFinder: bedFinderConfigured ? "live" : "not_configured",
+        emergencyHealthId: database.status,
       },
       database,
       bloodDataSources:
@@ -309,6 +315,26 @@ export async function handleApi(request, response, url) {
   // this module alone.
   if (path.startsWith("/api/voice/")) {
     const handled = await handleVoiceRoute(request, response, url);
+    if (handled) return true;
+  }
+
+  // §5–§8 AI scanning tools (Medicine, Prescription, Medical Report, Skin).
+  // Every one reuses the single AI service in `server/ai.mjs`.
+  if (path.startsWith("/api/scan/")) {
+    const handled = await handleScanRoute(request, response, url);
+    if (handled) return true;
+  }
+
+  // §3 Smart Hospital & Bed Finder (OpenStreetMap directory + provider-reported
+  // availability). Its own top-level namespace so it can never shadow `/api/blood/`.
+  if (path.startsWith("/api/beds/")) {
+    const handled = await handleBedsRoute(request, response, url);
+    if (handled) return true;
+  }
+
+  // §11 Emergency Health ID (scoped, expiring, revocable share links).
+  if (path.startsWith("/api/health-id/")) {
+    const handled = await handleHealthIdRoute(request, response, url);
     if (handled) return true;
   }
 

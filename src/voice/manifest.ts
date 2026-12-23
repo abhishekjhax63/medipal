@@ -29,6 +29,10 @@ export const VOICE_PATHS = [
   "/e-upchar/prescription",
   "/ambulance",
   "/ambulance/book",
+  "/scan",
+  "/hospital-beds",
+  "/doctors",
+  "/health-id",
   "/about",
   "/reviews",
   "/contact",
@@ -73,6 +77,9 @@ export const VOICE_ACTION_NAMES = [
   "open_family_dashboard",
   "read_notifications",
   "change_language",
+  "find_hospital_beds",
+  "open_ai_scanner",
+  "open_emergency_health_id",
 ] as const;
 
 export type VoiceActionName = (typeof VOICE_ACTION_NAMES)[number];

@@ -189,7 +189,11 @@ export function FacilityFinder({
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   const runSearch = useCallback(
-    async (input: { query?: string; latitude?: number; longitude?: number }, label: string) => {
+    async (
+      input: { query?: string; latitude?: number; longitude?: number },
+      label: string,
+      startRadiusKm: number,
+    ) => {
       controllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
@@ -199,21 +203,43 @@ export function FacilityFinder({
       // just above the server's own Overpass deadline, so the browser only gives
       // up once the server has genuinely run out of its retry budget.
       const timeout = window.setTimeout(() => controller.abort(), 95_000);
-      setState({ kind: "loading", label });
+
+      // Spec §3: widen the radius automatically when nothing is found nearby,
+      // telling the user each time, and stop at the largest option.
+      const candidates = RADIUS_OPTIONS_KM.filter((km) => km >= startRadiusKm);
 
       try {
-        const data = await facilityApi.search(
-          {
-            ...input,
-            radiusKm,
-            types: selectedKinds,
-            sortBy,
-            limit,
-          },
-          controller.signal,
-        );
-        if (controllerRef.current !== controller) return;
-        setState({ kind: "ready", data, originLabel: data.areaLabel });
+        for (let index = 0; index < candidates.length; index += 1) {
+          const km = candidates[index];
+          const previousKm = index > 0 ? candidates[index - 1] : null;
+          setState({
+            kind: "loading",
+            label:
+              previousKm === null
+                ? label
+                : `No facility found within ${previousKm} km — widening the search to ${km} km…`,
+          });
+
+          const data = await facilityApi.search(
+            {
+              ...input,
+              radiusKm: km,
+              types: selectedKinds,
+              sortBy,
+              limit,
+            },
+            controller.signal,
+          );
+          if (controllerRef.current !== controller) return;
+
+          const isLastCandidate = index === candidates.length - 1;
+          if (data.facilities.length > 0 || isLastCandidate) {
+            // Reflect whichever radius actually produced the list.
+            setRadiusKm(km);
+            setState({ kind: "ready", data, originLabel: data.areaLabel });
+            return;
+          }
+        }
       } catch (error) {
         if (controllerRef.current !== controller) return;
         if (error instanceof DOMException && error.name === "AbortError") {
@@ -238,7 +264,7 @@ export function FacilityFinder({
         window.clearTimeout(timeout);
       }
     },
-    [limit, radiusKm, selectedKinds, sortBy],
+    [limit, selectedKinds, sortBy],
   );
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -252,7 +278,7 @@ export function FacilityFinder({
       });
       return;
     }
-    void runSearch({ query: trimmed }, `Searching around ${trimmed}…`);
+    void runSearch({ query: trimmed }, `Searching around ${trimmed}…`, radiusKm);
   };
 
   const handleLocate = async () => {
@@ -285,13 +311,13 @@ export function FacilityFinder({
       })
       .catch(() => undefined);
 
-    await runSearch({ latitude, longitude }, "Finding facilities around your location…");
+    await runSearch({ latitude, longitude }, "Finding facilities around your location…", radiusKm);
   };
 
   const retry = () => {
     const last = lastSearchRef.current;
     if (!last) return;
-    void runSearch(last, "Searching again…");
+    void runSearch(last, "Searching again…", radiusKm);
   };
 
   const toggleKind = (kind: FacilityKind) =>
@@ -466,9 +492,10 @@ export function FacilityFinder({
 
             {state.data.facilities.length === 0 ? (
               <p className={cn("rounded-2xl border px-4 py-3.5 text-sm leading-relaxed", t.notice)}>
-                OpenStreetMap holds no matching healthcare facility inside {state.data.radiusMeters / 1000} km
-                of that point. That is what the source contains — MEDIPAL will not fill the list with
-                facilities it cannot verify. Try a larger radius or a nearby larger town.
+                OpenStreetMap holds no matching healthcare facility even within {state.data.radiusMeters / 1000} km
+                of that point — MEDIPAL widened the search as far as it goes before showing nothing. That is what
+                the source contains; MEDIPAL will not fill the list with facilities it cannot verify. Try a nearby
+                larger town or a different area.
               </p>
             ) : (
               <ul className="grid gap-3">
