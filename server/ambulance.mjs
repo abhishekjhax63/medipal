@@ -25,7 +25,7 @@
 
 import { config } from "./env.mjs";
 import { query, withTransaction, dbConfigured } from "./db.mjs";
-import { sendJson, readJsonBody, HttpError } from "./http.mjs";
+import { sendJson, readJsonBody, HttpError, clientIp } from "./http.mjs";
 import {
   text,
   oneOf,
@@ -1286,7 +1286,7 @@ export async function handleAmbulanceRoute(request, response, url) {
 
   if (method === "POST" && pathname === "/api/ambulance/bookings") {
     requireDatabase();
-    enforceRateLimit(`ambulance-booking:${request.socket.remoteAddress || "unknown"}`, { max: 8 });
+    enforceRateLimit(`ambulance-booking:${clientIp(request)}`, { max: 8 });
     const body = await readJsonBody(request);
     const result = await createBooking(body);
     sendJson(response, result.duplicate ? 200 : 201, result);
@@ -1302,7 +1302,7 @@ export async function handleAmbulanceRoute(request, response, url) {
 
   if (method === "POST" && pathname.endsWith("/cancel") && pathname.startsWith("/api/ambulance/bookings/")) {
     requireDatabase();
-    enforceRateLimit(`ambulance-cancel:${request.socket.remoteAddress || "unknown"}`, { max: 12 });
+    enforceRateLimit(`ambulance-cancel:${clientIp(request)}`, { max: 12 });
     const reference = decodeURIComponent(
       pathname.slice("/api/ambulance/bookings/".length, -"/cancel".length),
     );

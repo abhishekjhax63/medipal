@@ -11,7 +11,7 @@
  */
 
 import { config } from "../env.mjs";
-import { HttpError, sendJson } from "../http.mjs";
+import { HttpError, clientIp, sendJson } from "../http.mjs";
 import { query } from "../db.mjs";
 import { requireAdmin } from "../blood.mjs";
 import { enforceRateLimit } from "../rate-limit.mjs";
@@ -860,7 +860,7 @@ export async function handleLiveBloodRoute(request, response, url) {
       // caller BEFORE the key is checked: an unauthenticated probe must not be
       // able to hammer the endpoint, and a legitimate admin cannot accidentally
       // start more than a handful of runs a minute (§20).
-      enforceRateLimit(`blood-sync:${request.socket?.remoteAddress || "unknown"}`, {
+      enforceRateLimit(`blood-sync:${clientIp(request)}`, {
         windowMs: 5 * 60_000,
         max: 10,
       });

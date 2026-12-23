@@ -23,7 +23,7 @@
 
 import { config, readiness } from "./env.mjs";
 import { query, withTransaction, dbConfigured } from "./db.mjs";
-import { sendJson, readJsonBody, HttpError } from "./http.mjs";
+import { sendJson, readJsonBody, HttpError, clientIp } from "./http.mjs";
 import {
   text,
   oneOf,
@@ -723,7 +723,7 @@ export async function handleEmergencyRoute(request, response, url) {
   // A tracking link is public but unguessable, expiring and revocable.
   if (method === "GET" && pathname.startsWith("/api/emergency/track/")) {
     requireDatabase();
-    enforceRateLimit(`emergency-track:${request.socket.remoteAddress || "unknown"}`, { max: 120 });
+    enforceRateLimit(`emergency-track:${clientIp(request)}`, { max: 120 });
     const token = decodeURIComponent(pathname.slice("/api/emergency/track/".length));
     sendJson(response, 200, await trackingByToken(token));
     return true;
@@ -744,7 +744,7 @@ export async function handleEmergencyRoute(request, response, url) {
       return true;
     }
     if (method === "POST") {
-      enforceRateLimit(`emergency-contact:${request.socket.remoteAddress || "unknown"}`, { max: 30 });
+      enforceRateLimit(`emergency-contact:${clientIp(request)}`, { max: 30 });
       const body = await readJsonBody(request);
       sendJson(response, 201, { contact: await upsertContact(body) });
       return true;
@@ -777,12 +777,12 @@ export async function handleEmergencyRoute(request, response, url) {
     requireDatabase();
     // A rate limit protects against a stuck client hammering the endpoint; the
     // idempotency key covers the honest retry case.
-    enforceRateLimit(`emergency-incident:${request.socket.remoteAddress || "unknown"}`, {
+    enforceRateLimit(`emergency-incident:${clientIp(request)}`, {
       windowMs: 60_000,
       max: 20,
     });
     const body = await readJsonBody(request);
-    const result = await createIncident(body, { remoteAddress: request.socket.remoteAddress });
+    const result = await createIncident(body, { remoteAddress: clientIp(request) });
     sendJson(response, result.duplicate ? 200 : 201, result);
     return true;
   }

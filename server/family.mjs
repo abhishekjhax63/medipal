@@ -21,7 +21,7 @@
 
 import { readiness } from "./env.mjs";
 import { query, dbConfigured } from "./db.mjs";
-import { sendJson, readJsonBody, HttpError } from "./http.mjs";
+import { sendJson, readJsonBody, HttpError, clientIp } from "./http.mjs";
 import { text, dialablePhone } from "./validate.mjs";
 import { enforceRateLimit } from "./rate-limit.mjs";
 
@@ -237,7 +237,7 @@ export async function handleFamilyRoute(request, response, url) {
       return true;
     }
     if (method === "POST") {
-      enforceRateLimit(`emergency-family-invite:${request.socket.remoteAddress || "unknown"}`, { max: 30 });
+      enforceRateLimit(`emergency-family-invite:${clientIp(request)}`, { max: 30 });
       const body = await readJsonBody(request);
       sendJson(response, 201, { link: await createInvite(body) });
       return true;
@@ -250,7 +250,7 @@ export async function handleFamilyRoute(request, response, url) {
     const tail = pathname.slice("/api/emergency/family/links/".length);
 
     if (tail.endsWith("/consent")) {
-      enforceRateLimit(`emergency-family-consent:${request.socket.remoteAddress || "unknown"}`, { max: 60 });
+      enforceRateLimit(`emergency-family-consent:${clientIp(request)}`, { max: 60 });
       const id = decodeURIComponent(tail.slice(0, -"/consent".length));
       const body = await readJsonBody(request);
       sendJson(response, 200, { link: await recordConsent(id, body) });

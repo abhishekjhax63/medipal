@@ -20,7 +20,7 @@
  */
 
 import { config, readiness } from "./env.mjs";
-import { HttpError, readJsonBody, sendJson } from "./http.mjs";
+import { HttpError, clientIp, readJsonBody, sendJson } from "./http.mjs";
 import { enforceRateLimit } from "./rate-limit.mjs";
 import { openCompletionStream, providerRejectionMessage, REQUEST_TIMEOUT_MS } from "./ai.mjs";
 import {
@@ -300,7 +300,7 @@ export async function handleVoiceRoute(request, response, url) {
 
   if (path === "/api/voice/turn" && request.method === "POST") {
     // A voice turn costs a provider call, so it is limited per client address.
-    enforceRateLimit(`voice:${request.socket.remoteAddress || "unknown"}`, { max: 40 });
+    enforceRateLimit(`voice:${clientIp(request)}`, { max: 40 });
 
     if (!voiceConfigured) {
       // Reported before any stream is opened, so the client can fall back to

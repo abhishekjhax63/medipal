@@ -15,6 +15,28 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * The caller's address, used as a rate-limit key and recorded on an incident.
+ *
+ * Behind a hosting proxy (Vercel, nginx, a load balancer) `request.socket`
+ * points at the proxy, so reading it directly would put every visitor into a
+ * single rate-limit bucket. The forwarded headers are therefore preferred, and
+ * the left-most hop is the originating client — which is also why they are
+ * trusted *only* for throttling and never for an authorization decision.
+ */
+export function clientIp(request) {
+  const headers = request?.headers ?? {};
+  const forwarded = headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    const first = forwarded.split(",")[0].trim();
+    if (first) return first;
+  }
+  const real = headers["x-real-ip"];
+  if (typeof real === "string" && real.trim()) return real.trim();
+  const address = request?.socket?.remoteAddress;
+  return typeof address === "string" && address ? address : "unknown";
+}
+
 export function sendJson(response, statusCode, body) {
   const payload = JSON.stringify(body);
   response.writeHead(statusCode, {

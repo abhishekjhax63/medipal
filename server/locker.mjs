@@ -19,7 +19,7 @@
 
 import { readiness } from "./env.mjs";
 import { query, dbConfigured } from "./db.mjs";
-import { sendJson, readJsonBody, HttpError } from "./http.mjs";
+import { sendJson, readJsonBody, HttpError, clientIp } from "./http.mjs";
 import { text, oneOf } from "./validate.mjs";
 import { enforceRateLimit } from "./rate-limit.mjs";
 
@@ -203,7 +203,7 @@ export async function handleLockerRoute(request, response, url) {
       return true;
     }
     if (method === "POST") {
-      enforceRateLimit(`emergency-locker:${request.socket.remoteAddress || "unknown"}`, { max: 40 });
+      enforceRateLimit(`emergency-locker:${clientIp(request)}`, { max: 40 });
       const body = await readJsonBody(request);
       sendJson(response, 201, { document: await createDocument(body) });
       return true;
