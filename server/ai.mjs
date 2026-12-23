@@ -28,7 +28,7 @@ export const aiCapabilities = Object.freeze({
   videoFrames: aiConfigured && config.ai.supportsImages && config.ai.supportsVideoFrames,
 });
 
-const REQUEST_TIMEOUT_MS = 120_000;
+export const REQUEST_TIMEOUT_MS = 120_000;
 /**
  * Transient upstream statuses. The gateway MEDIPAL talks to answers a burst of
  * questions with `429` and reports an exhausted worker with `502/503`, so the
@@ -232,7 +232,7 @@ function retryAfterMs(header) {
 }
 
 /** Honest, non-technical wording for a provider rejection, split by cause. */
-function providerRejectionMessage(status) {
+export function providerRejectionMessage(status) {
   if (status === 400 || status === 413 || status === 422) {
     return "MEDIPAL AI could not process this request. Try rephrasing the question or starting a new conversation.";
   }
@@ -251,7 +251,7 @@ function providerRejectionMessage(status) {
  * user has already seen. Every attempt shares one deadline, so the whole
  * request can never outlive `REQUEST_TIMEOUT_MS`.
  */
-async function openCompletionStream(payload, deadlineAt) {
+export async function openCompletionStream(payload, deadlineAt) {
   let lastStatus = 0;
   let lastNetworkError = null;
 

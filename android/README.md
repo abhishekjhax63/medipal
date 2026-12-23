@@ -45,6 +45,31 @@ This app **records an emergency and notifies the contacts you have chosen**. It:
   `{ ownerRef, trigger, platform: "android", riskScore, location }`, using only
   `HttpURLConnection`. Allowed `trigger` values: `manual_button`, `shake_suspected`,
   `accident_suspected`, `demo`.
+- **Optional wake word** (`MediVoiceWake.kt` + `MediVoiceEmergency.kt`) — say
+  **"Hey MEDIPAL"** and then an emergency phrase ("help me", "mujhe madad
+  chahiye", "ambulance chahiye", "mera accident ho gaya") to open the same
+  countdown screen, tagged as a `manual_button` trigger. Everything here is
+  deliberately conservative:
+  - It listens **only while the main screen is open and the switch is on**. The
+    microphone is released the instant the app leaves the foreground
+    (`pause()` in `onStop`), so it **cannot listen in the background and cannot
+    run while the phone is locked**.
+  - It uses the platform's own `SpeechRecognizer` — no third-party wake-word
+    engine and no bundled model. Depending on the device that recogniser may run
+    on-device or against the recognition service the user configured. MEDIPAL
+    **never receives, records or stores audio**.
+  - It **never acts on its own**. It reports what it heard and the activity
+    decides. A detected emergency only opens the confirmation countdown; nothing
+    is sent until the user confirms.
+  - Phrase matching (`MediVoiceEmergency.kt`) is a port of the web
+    `src/voice/emergencyIntent.ts` matcher and runs **entirely on the device with
+    no network call**, so "Mujhe madad chahiye" works even with the AI provider
+    unreachable.
+  - `RECORD_AUDIO` is requested **just in time**, only when the user switches the
+    wake word on — never by the general "Grant permissions" button. Every other
+    feature works with it denied. (There is no browser equivalent: the web app
+    reports `voiceCapabilities.wakeWord = "tap_to_talk"` and does not claim a
+    browser can hear a wake word while closed.)
 
 ## Required toolchain
 
@@ -96,6 +121,7 @@ gradle :app:assembleDebug
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_HEALTH` | Keep monitoring alive with the screen off. The service is declared `foregroundServiceType="health"`. | Manifest |
 | `WAKE_LOCK` | Keep the CPU awake through a countdown. | Manifest |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | Optional. Only read, when granted, to attach a last-known fix to a confirmed emergency. A denial never blocks SOS. | Runtime, optional |
+| `RECORD_AUDIO` | Optional, wake word only. Requested just in time when the user switches "Hey MEDIPAL" on; released on backgrounding or switch-off. No audio is recorded or stored. | Runtime, optional |
 
 ## Configuration
 

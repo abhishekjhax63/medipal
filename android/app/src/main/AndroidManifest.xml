@@ -45,6 +45,16 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <!--
+      RECORD_AUDIO: OPTIONAL, and only for the "Hey MEDIPAL" wake word. It is
+      requested at runtime the moment the user switches the wake word on, and the
+      microphone is released again the instant the app leaves the screen or the
+      toggle is switched off. MEDIPAL never stores audio and never keeps listening
+      in the background or while the phone is locked. Every other feature of this
+      app works with this permission denied.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"

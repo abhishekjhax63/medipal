@@ -74,18 +74,27 @@ class EmergencyAlertActivity : AppCompatActivity() {
     }
 
     private fun bindTriggerCopy() {
-        val title = if (trigger == TRIGGER_SHAKE) {
-            getString(R.string.alert_reason_shake_title)
-        } else {
-            getString(R.string.alert_reason_accident_title)
+        val titleRes: Int
+        val bodyRes: Int
+        when (trigger) {
+            TRIGGER_SHAKE -> {
+                titleRes = R.string.alert_reason_shake_title
+                bodyRes = R.string.alert_reason_shake_body
+            }
+            // A voice-triggered or manually triggered SOS is the user's own
+            // request, not a sensor guess, so it must not borrow the
+            // "possible accident" wording.
+            TRIGGER_MANUAL -> {
+                titleRes = R.string.alert_reason_manual_title
+                bodyRes = R.string.alert_reason_manual_body
+            }
+            else -> {
+                titleRes = R.string.alert_reason_accident_title
+                bodyRes = R.string.alert_reason_accident_body
+            }
         }
-        val body = if (trigger == TRIGGER_SHAKE) {
-            getString(R.string.alert_reason_shake_body)
-        } else {
-            getString(R.string.alert_reason_accident_body)
-        }
-        findViewById<TextView>(R.id.alert_title).text = title
-        findViewById<TextView>(R.id.alert_body).text = body
+        findViewById<TextView>(R.id.alert_title).text = getString(titleRes)
+        findViewById<TextView>(R.id.alert_body).text = getString(bodyRes)
     }
 
     private fun bindRisk() {

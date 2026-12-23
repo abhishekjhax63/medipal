@@ -39,6 +39,21 @@
     <string name="main_button_call_108">Call 108 — emergency ambulance</string>
     <string name="main_no_dialer">No dialer app found for %1$s.</string>
 
+    <!-- Optional "Hey MEDIPAL" wake word (native only) -->
+    <string name="main_voice_label">Voice wake word (optional)</string>
+    <string name="main_voice_guidance">Say \"Hey MEDIPAL\" to open the emergency SOS screen. This listens only while this screen is open and the switch below is on — the microphone is released the moment you leave the app or switch it off, and it cannot run while your phone is locked. MEDIPAL does not record or store any audio, and this never depends on the internet: your spoken emergency is understood on the device itself.</string>
+    <string name="main_voice_button_on">Turn on \"Hey MEDIPAL\"</string>
+    <string name="main_voice_button_off">Turn off \"Hey MEDIPAL\"</string>
+    <string name="main_voice_status_off">Wake word: OFF</string>
+    <string name="main_voice_status_listening">Wake word: listening for \"Hey MEDIPAL\"… (microphone on)</string>
+    <string name="main_voice_status_paused">Wake word: ON, microphone released while the app is in the background</string>
+    <string name="main_voice_status_no_permission">Wake word needs microphone permission — tap the button to allow it.</string>
+    <string name="main_voice_status_unsupported">Wake word is not available on this device — no speech recognition service is installed.</string>
+    <string name="main_voice_heard_wake">Heard \"Hey MEDIPAL\". Say what you need.</string>
+    <string name="main_voice_heard_command">Heard: \"%1$s\"</string>
+    <string name="main_voice_no_match">Heard \"%1$s\", but that is not an emergency command. For everything else, open MEDIPAL on the web.</string>
+    <string name="main_voice_emergency">Possible emergency phrase heard. Opening the SOS confirmation screen — nothing is sent until you confirm.</string>
+
     <!-- Notifications -->
     <string name="notification_monitor_channel_name">Emergency monitoring</string>
     <string name="notification_monitor_channel_description">Shown while MEDIPAL is monitoring motion for a possible emergency.</string>
@@ -55,6 +70,8 @@
     <string name="alert_reason_shake_body">Your device sensed a shake. This is a guess, not a certainty. If you are safe, tap I\'M SAFE. Nothing has been sent yet.</string>
     <string name="alert_reason_accident_title">Possible accident detected</string>
     <string name="alert_reason_accident_body">Your device sensed a possible impact. This is a guess, not a certainty. If you are safe, tap I\'M SAFE.</string>
+    <string name="alert_reason_manual_title">You asked for emergency help</string>
+    <string name="alert_reason_manual_body">MEDIPAL is showing this confirmation because you asked for help. Nothing has been sent yet. If you are safe, tap I\'M SAFE. If you need help, tap SEND SOS NOW or call 112.</string>
     <string name="alert_countdown_initial">30</string>
     <string name="alert_risk">Detection confidence: a possible event, risk estimate %1$d%%. Not a confirmed crash.</string>
     <string name="alert_sending">Sending your emergency to MEDIPAL…</string>

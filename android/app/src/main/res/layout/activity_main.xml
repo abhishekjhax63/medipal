@@ -159,5 +159,43 @@
             android:layout_marginTop="4dp"
             android:text="@string/main_button_call_108" />
 
+        <!-- Optional "Hey MEDIPAL" wake word (user-initiated, foreground only). -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/main_voice_label"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/main_voice_guidance"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/main_voice_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/main_voice_button_on" />
+
+        <TextView
+            android:id="@+id/main_voice_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:text="@string/main_voice_status_off" />
+
+        <TextView
+            android:id="@+id/main_voice_heard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textSize="13sp" />
+
     </LinearLayout>
 </ScrollView>

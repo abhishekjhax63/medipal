@@ -38,13 +38,28 @@ class MainActivity : AppCompatActivity() {
     private lateinit var feedText: TextView
     private lateinit var permissionText: TextView
     private lateinit var monitorButton: Button
+    private lateinit var voiceButton: Button
+    private lateinit var voiceStatus: TextView
+    private lateinit var voiceHeard: TextView
 
     private var monitoring = false
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 
+    /** §8 — the optional on-device wake word. Foreground-only; see MediVoiceWake. */
+    private lateinit var wake: MediVoiceWake
+
+    /** True once the user has asked for the wake word but the mic was declined. */
+    private var voiceAttempted = false
+
+    /** Set while a RECORD_AUDIO prompt is in flight so the result can start it. */
+    private var pendingVoiceEnable = false
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { renderPermissionState() }
+    ) {
+        renderPermissionState()
+        onPermissionsResult()
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -80,8 +95,23 @@ class MainActivity : AppCompatActivity() {
         feedText = findViewById(R.id.main_feed)
         permissionText = findViewById(R.id.main_permissions)
         monitorButton = findViewById(R.id.main_monitor_button)
+        voiceButton = findViewById(R.id.main_voice_button)
+        voiceStatus = findViewById(R.id.main_voice_status)
+        voiceHeard = findViewById(R.id.main_voice_heard)
 
         monitorButton.setOnClickListener { toggleMonitoring() }
+
+        // The wake word reports what it heard; all decisions stay here in the
+        // activity. It never acts on its own and never sends anything.
+        wake = MediVoiceWake(
+            context = this,
+            onWakeWord = {
+                voiceHeard.text = getString(R.string.main_voice_heard_wake)
+                renderVoiceState()
+            },
+            onCommand = { spoken -> handleSpokenCommand(spoken) },
+        )
+        voiceButton.setOnClickListener { toggleVoice() }
 
         findViewById<Button>(R.id.main_grant_button).setOnClickListener { requestPermissions() }
         findViewById<Button>(R.id.main_battery_button).setOnClickListener {
@@ -98,6 +128,7 @@ class MainActivity : AppCompatActivity() {
 
         renderMonitoringState()
         renderPermissionState()
+        renderVoiceState()
         liveText.text = getString(R.string.main_live_idle)
         feedText.text = getString(R.string.main_feed_empty)
     }
@@ -110,9 +141,15 @@ class MainActivity : AppCompatActivity() {
             addAction(EmergencyMonitorService.ACTION_DETECTION)
         }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Back on screen: resume the wake word if the user had switched it on.
+        wake.resume()
+        renderVoiceState()
     }
 
     override fun onStop() {
+        // Leaving the screen releases the microphone immediately. The wake word
+        // cannot listen in the background or while the phone is locked.
+        wake.pause()
         runCatching { unregisterReceiver(receiver) }
         super.onStop()
     }
@@ -189,6 +226,88 @@ class MainActivity : AppCompatActivity() {
             lines.add("\u2022 ${permission.substringAfterLast('.')}: $state")
         }
         permissionText.text = lines.joinToString("\n")
+    }
+
+    /** Runs after a runtime-permission prompt returns, including the mic prompt. */
+    private fun onPermissionsResult() {
+        if (!pendingVoiceEnable) return
+        pendingVoiceEnable = false
+        if (isGranted(Manifest.permission.RECORD_AUDIO)) {
+            wake.start()
+        } else {
+            Toast.makeText(this, getString(R.string.main_voice_status_no_permission), Toast.LENGTH_LONG).show()
+        }
+        renderVoiceState()
+    }
+
+    // ---- optional wake word (user-initiated, foreground only) -----------------
+
+    private fun toggleVoice() {
+        if (!wake.isAvailable) {
+            renderVoiceState()
+            return
+        }
+        if (wake.isEnabled) {
+            wake.stop()
+            renderVoiceState()
+            return
+        }
+        voiceAttempted = true
+        if (!isGranted(Manifest.permission.RECORD_AUDIO)) {
+            // Explicit, just-in-time microphone consent — never asked for by the
+            // general "Grant permissions" button and never requested in advance.
+            pendingVoiceEnable = true
+            permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+            return
+        }
+        wake.start()
+        renderVoiceState()
+    }
+
+    private fun renderVoiceState() {
+        val granted = isGranted(Manifest.permission.RECORD_AUDIO)
+        val status = when {
+            !wake.isAvailable -> getString(R.string.main_voice_status_unsupported)
+            wake.isListening -> getString(R.string.main_voice_status_listening)
+            wake.isEnabled -> getString(R.string.main_voice_status_paused)
+            voiceAttempted && !granted -> getString(R.string.main_voice_status_no_permission)
+            else -> getString(R.string.main_voice_status_off)
+        }
+        voiceStatus.text = status
+        voiceButton.text = getString(
+            if (wake.isEnabled) R.string.main_voice_button_off else R.string.main_voice_button_on,
+        )
+        voiceButton.isEnabled = wake.isAvailable
+        voiceButton.alpha = if (wake.isAvailable) 1f else 0.5f
+    }
+
+    /**
+     * A spoken command from the wake word. Matched on the device itself, with no
+     * network call, so this works with the AI provider unreachable. Only an
+     * emergency phrase opens the SOS screen — and even then nothing is sent until
+     * the user confirms in the countdown.
+     */
+    private fun handleSpokenCommand(spoken: String) {
+        val intent = detectEmergencyIntent(spoken)
+        if (intent.emergency) {
+            voiceHeard.text = getString(R.string.main_voice_emergency)
+            openEmergencyCountdown()
+        } else {
+            voiceHeard.text = getString(R.string.main_voice_no_match, spoken)
+        }
+        renderVoiceState()
+    }
+
+    private fun openEmergencyCountdown() {
+        // The same confirmation screen the sensor path uses. There is no direct
+        // send: MEDIPAL never contacts anyone without the user's confirmation.
+        val intent = Intent(this, EmergencyAlertActivity::class.java).apply {
+            putExtra(EmergencyAlertActivity.EXTRA_TRIGGER, TRIGGER_MANUAL)
+        }
+        val opened = runCatching { startActivity(intent) }.isSuccess
+        if (!opened) {
+            Toast.makeText(this, getString(R.string.main_voice_emergency), Toast.LENGTH_LONG).show()
+        }
     }
 
     // ---- calling (user-initiated only) ----------------------------------------

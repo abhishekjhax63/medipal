@@ -39,6 +39,7 @@ import { handleEupcharRoute } from "./eupchar.mjs";
 import { handleEmergencyRoute } from "./emergency.mjs";
 import { handleFamilyRoute } from "./family.mjs";
 import { handleLockerRoute } from "./locker.mjs";
+import { handleVoiceRoute, voiceConfigured } from "./voice.mjs";
 import { databaseHealth } from "./db.mjs";
 import { enforceRateLimit } from "./rate-limit.mjs";
 
@@ -134,6 +135,7 @@ async function handleApi(request, response, url) {
         eupcharAuthGateway: readiness.eupcharAuth ? "configured" : "not_configured",
         emergencyDatabase: database.status,
         emergencyMessaging: readiness.emergencyMessaging ? "configured" : "not_configured",
+        voiceAssistant: voiceConfigured ? "live" : "not_configured",
       },
       database,
       bloodDataSources:
@@ -365,6 +367,14 @@ async function handleApi(request, response, url) {
     }
     sendJson(response, 200, { area, facilities });
     return true;
+  }
+
+  // Medi Voice — the global voice assistant and its Voice Action Registry.
+  // Dispatched early because `/api/voice/*` is a top-level namespace owned by
+  // this module alone.
+  if (path.startsWith("/api/voice/")) {
+    const handled = await handleVoiceRoute(request, response, url);
+    if (handled) return true;
   }
 
   // Blood Bank module (donor registry, availability, requests, facility console).

@@ -11,7 +11,9 @@ import { DemoModeBanner } from "@/components/emergency/DemoModeBanner";
 import { SosFab } from "@/components/emergency/SosFab";
 import { EupcharBookingProvider } from "@/context/EupcharBookingContext";
 import { EmergencyProvider } from "@/context/EmergencyContext";
+import { VoiceAssistantProvider } from "@/context/VoiceAssistantContext";
 import { UIProvider, useUI } from "@/context/UIContext";
+import { VoiceAssistant } from "@/components/voice/VoiceAssistant";
 import { useScrollBehaviour } from "@/hooks/useScrollBehaviour";
 import AboutPage from "@/pages/AboutPage";
 import AIDoctorPage from "@/pages/AIDoctorPage";
@@ -52,7 +54,9 @@ export default function App() {
     <BrowserRouter>
       <UIProvider>
         <EmergencyProvider>
-          <AppShell />
+          <VoiceAssistantProvider>
+            <AppShell />
+          </VoiceAssistantProvider>
         </EmergencyProvider>
       </UIProvider>
     </BrowserRouter>
@@ -150,6 +154,10 @@ function AppShell() {
         </AnimatePresence>
 
         {isEUpchar ? <EuFooter /> : !isAiDoctor && !isAmbulance && !isTrackingOnly ? <Footer /> : null}
+
+        {/* Medi Voice — mounted outside the animated route container so the
+            microphone button never unmounts mid-conversation. */}
+        {!isTrackingOnly && <VoiceAssistant />}
 
         {/* Global emergency safety net — present on every route except the public tracking view. */}
         {!isTrackingOnly && (

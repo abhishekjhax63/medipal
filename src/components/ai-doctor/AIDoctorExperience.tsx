@@ -1,9 +1,11 @@
 import { motion } from "framer-motion";
-import { MousePointer2, ShieldCheck } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Mic, MousePointer2, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AIChatInterface } from "@/components/ai-doctor/AIChatInterface";
 import { InteractiveAICharacter } from "@/components/ai-doctor/InteractiveAICharacter";
 import { SUGGESTED_PROMPTS, type PromptDefinition } from "@/components/ai-doctor/prompts";
+import { VoiceConsultation } from "@/components/ai-doctor/VoiceConsultation";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Reveal } from "@/components/ui/Reveal";
 import { fadeUp, staggerContainer } from "@/lib/animations";
@@ -99,8 +101,14 @@ export function AIDoctorExperience() {
   const [conversationActive, setConversationActive] = useState(false);
   /** Mirrors the chat's loading state so the character can visibly react. */
   const [thinking, setThinking] = useState(false);
+  /** §6 — the full-screen voice consultation layer. */
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const nonceRef = useRef(0);
   const status = useMemo(() => getAIStatus(), []);
+  const [searchParams] = useSearchParams();
+  // The `open_ai_doctor` voice tool deep-links with ?topic=…, so the voice
+  // consultation opens already pointed at the subject the user asked about.
+  const topic = searchParams.get("topic");
 
   const pushPrompt = useCallback((text: string, submit: boolean) => {
     nonceRef.current += 1;
@@ -112,6 +120,12 @@ export function AIDoctorExperience() {
     setConversationActive(active);
   }, []);
   const handleThinkingChange = useCallback((next: boolean) => setThinking(next), []);
+
+  // Arriving from the `open_ai_doctor` voice tool (which sets ?topic=), the
+  // user asked to talk — so the voice consultation opens straight away.
+  useEffect(() => {
+    if (topic) setVoiceOpen(true);
+  }, [topic]);
 
   return (
     <section className="section-shell pt-28 pb-24 sm:pt-32 sm:pb-28 lg:pt-36">
@@ -128,6 +142,14 @@ export function AIDoctorExperience() {
         {/* Character */}
         <div className={cn("flex flex-col items-center gap-3", conversationActive && "lg:sticky lg:top-24")}>
           <InteractiveAICharacter compact={conversationActive} thinking={thinking} />
+          <button
+            type="button"
+            onClick={() => setVoiceOpen(true)}
+            className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-crimson-bright to-crimson px-5 py-3 text-sm font-semibold text-white shadow-glow-red transition hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-bright focus-visible:ring-offset-2"
+          >
+            <Mic className="h-4 w-4" aria-hidden />
+            Start Voice Consultation
+          </button>
           <Reveal className="max-w-sm text-center">
             <p className="text-[0.7rem] leading-relaxed text-content-secondary">
               MEDIPAL AI is an information assistant, not a medical service. It cannot diagnose,
@@ -149,6 +171,8 @@ export function AIDoctorExperience() {
           />
         </div>
       </div>
+
+      <VoiceConsultation open={voiceOpen} onClose={() => setVoiceOpen(false)} initialTopic={topic} />
     </section>
   );
 }
