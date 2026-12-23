@@ -414,6 +414,9 @@ wake word, and iOS/Android in-browser behaviour. These are listed in §11.5.
 
 ### 11.3 How to run the assistant
 
+Already configured in this workspace (`.env.server` holds `GEMINI_API_KEY` and
+`AI_MODEL=gemini-flash-lite-latest`). On a fresh machine:
+
 ```bash
 cp .env.server.example .env.server
 # set GEMINI_API_KEY=<your key from https://aistudio.google.com/apikey>
@@ -424,29 +427,54 @@ npm run dev            # web :5173 + API :8787; GET /api/health shows voiceAssis
 `AI_BASE_URL` + `AI_API_KEY`) is set, and `"not_configured"` otherwise. With no
 key the assistant says so and still handles emergency commands.
 
-### 11.4 Deployment & environment — the two open items
+### 11.4 Deployment & environment
 
-1. **No `GEMINI_API_KEY` was available**, so the AI-backed assistant is
-   **inactive in production**: `/api/voice/info` 404s, the client reports
-   `configured: false`, and it answers with the "not configured on this server"
-   line while still handling *"help me"* locally. Supply a key and it activates
-   without a code change.
-2. **The Vercel project hosts the frontend only.** `vercel env ls` reports **no
-   environment variables at all**, and there is no serverless function, so every
-   `/api/*` path on the Vercel URLs is a real `404` (§9, limitation 1). The Node
-   API must be hosted as a long-running process for `/api/voice/turn` to exist.
+**Provider: switched to Gemini on 2026-12-23 and verified live.**
 
-Verified on the live production URLs: `/`, `/ai-doctor`, `/blood-bank` and `/sos`
-return `200`; `/api/health` and `/api/voice/info` return `404`; and the served
-bundle contains the Medi Voice code (`Start Voice Consultation`,
-`open_emergency_sos`, `mujhe madad chahiye`).
+`server/env.mjs` gives `AI_BASE_URL` priority over `GEMINI_API_KEY`, so adding a
+key alone would have changed *nothing*: the previous third-party gateway
+(`https://api.bluesminds.com/v1`) was still winning. `.env.server` was therefore
+changed to activate Gemini, with the old gateway kept as commented lines for a
+one-step rollback.
+
+Everything below was measured against the supplied key, not assumed:
+
+| Check | Result |
+| --- | --- |
+| Key accepted by `GET /v1beta/openai/models` | 200 |
+| **Model choice** | Several `flash` ids are thinking models here: `gemini-3.5-flash` **26.5 s**, `gemini-3.6-flash` **12.4 s**, and both returned `finish_reason:"length"` with **no tool call** — which would silently break voice actions. `gemini-flash-lite-latest` answered in **6.3 s** with a correct tool call, so it is now the default (`GEMINI_DEFAULT_MODEL` and `.env.server.example` were updated to match). |
+| Streaming text | `Namaste, aap kaun ho?` → Hinglish deltas, then a `done` frame |
+| Streaming tool call | *"Mujhe Patna mein O negative blood chahiye"* → `search_blood_donors({"area":"Patna","bloodGroup":"O-"})` — exactly the brief's §3 example |
+| Image input | Red 1×1 PNG described as `"Red"`, so `AI_SUPPORTS_IMAGES=true` still holds |
+| `GET /api/health` | `ai: "live"`, `voiceAssistant: "live"` |
+| `GET /api/voice/info` | `configured: true`, all 20 tools |
+| `POST /api/ai/chat` (AI Doctor) | streams Hinglish |
+| Key in the client bundle | **absent** — `dist/` was scanned for the key, the key prefix, the endpoint and `GEMINI_API_KEY`; none appear |
+
+**Vercel.** `GEMINI_API_KEY` (type `sensitive` — never readable, not even by
+`vercel env pull`) and `AI_MODEL` are now set for **production, preview and
+development**. Be clear about the limit: **these are inert until the Node API is
+hosted.** The Vercel project still has no serverless function, so every `/api/*`
+path on the Vercel URLs is a real `404` (§9, limitation 1) — the AI-backed
+assistant works wherever `server/` runs, not on the static Vercel URL. Everything
+that does not need a server (the whole UI, the floating mic, tap-to-talk, and the
+on-device emergency fallback) works there regardless.
+
+Also verified on the live production URLs: `/`, `/ai-doctor`, `/blood-bank` and
+`/sos` return `200`, and the served bundle contains the Medi Voice code
+(`Start Voice Consultation`, `open_emergency_sos`, `mujhe madad chahiye`).
 
 ### 11.5 Remaining limitations for this increment
 
-1. **Assistant inactive until a key is set** and the API is hosted (§11.4).
+1. **The AI assistant needs the Node API hosted.** The key is configured in
+   Vercel, but with no serverless function the Vercel URLs still 404 on
+   `/api/*`. Hosting `server/` (plus `DATABASE_URL` for the DB-backed modules) is
+   the remaining step (§11.4).
 2. **`liveAudio: false`.** Real-time bidirectional audio is not implemented; the
    browser's own speech recognition and synthesis are the audio path, and the
-   server reports this honestly rather than claiming Live API support.
+   server reports this honestly rather than claiming Live API support. Note the
+   key *does* have Live models available (`gemini-3.8-live`, `gemini-live-1`,
+   `gemini-live-duplex-1`), so this is a build-not-done, not a key limitation.
 3. **Android wake word is unverified.** `MediVoiceWake.kt` and
    `MediVoiceEmergency.kt` are complete source but were **never compiled** — no
    Gradle or Android SDK here (§9, limitation 2).

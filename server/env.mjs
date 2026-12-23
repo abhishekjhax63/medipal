@@ -78,7 +78,15 @@ const int = (key, fallback, min, max) => {
  * https://ai.google.dev/gemini-api/docs/openai
  */
 const GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-const GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
+/**
+ * Measured against a real Gemini key on 2026-12-23 while building Medi Voice.
+ * The `-lite` alias was the only family that was both fast enough to converse
+ * with (~6s) and able to emit a function call through this compatibility
+ * surface. The plain `gemini-3.x-flash` ids are thinking models here: 12-26s,
+ * and they returned `finish_reason:"length"` with no tool call, which silently
+ * breaks the Voice Action Registry. `AI_MODEL` overrides this.
+ */
+const GEMINI_DEFAULT_MODEL = "gemini-flash-lite-latest";
 
 const aiBaseUrl = read("AI_BASE_URL");
 const aiApiKey = read("AI_API_KEY") || read("GEMINI_API_KEY");
