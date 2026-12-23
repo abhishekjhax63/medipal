@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MEDIPAL Emergency</string>
+
+    <!-- Main screen -->
+    <string name="main_tagline">Smart Emergency SOS — on-device motion monitoring</string>
+    <string name="main_disclaimer">MEDIPAL records an emergency and notifies the people you have chosen. It is not an emergency dispatch service and cannot summon police, an ambulance or a hospital. A detected shake or impact is only ever a possible event — never a confirmed accident. This app never places a call by itself.</string>
+
+    <string name="main_button_start">Start monitoring</string>
+    <string name="main_button_stop">Stop monitoring</string>
+    <string name="main_status_on">Monitoring: ON</string>
+    <string name="main_status_off">Monitoring: OFF</string>
+
+    <string name="main_live_label">Live accelerometer</string>
+    <string name="main_live_idle">Waiting for sensor data…</string>
+    <string name="main_live_value">|a| = %1$.2f m/s²   dynamic = %2$.2f m/s²</string>
+
+    <string name="main_feed_label">Suspected events</string>
+    <string name="main_feed_empty">No suspected events yet.</string>
+    <string name="feed_shake">Possible shake detected</string>
+    <string name="feed_accident">Possible accident detected</string>
+    <string name="feed_event">Suspected event</string>
+    <string name="feed_risk"> (risk estimate %1$d%%)</string>
+
+    <string name="main_permissions_label">Permissions</string>
+    <string name="main_permission_granted">granted</string>
+    <string name="main_permission_denied">not granted</string>
+    <string name="main_button_grant">Grant permissions</string>
+    <string name="main_permissions_all_granted">All required permissions are already granted.</string>
+
+    <string name="main_battery_label">Battery optimisation</string>
+    <string name="main_battery_guidance">Android may suspend background monitoring to save power. For reliable emergency monitoring, set MEDIPAL to Unrestricted in the battery settings below.</string>
+    <string name="main_button_battery">Open battery settings</string>
+    <string name="main_battery_unavailable">Could not open the battery settings on this device.</string>
+
+    <string name="main_call_label">Emergency numbers</string>
+    <string name="main_call_hint">These buttons open your dialer with the number filled in. Only your own tap can place the call — the app never dials for you.</string>
+    <string name="main_button_call_112">Call 112 — national emergency number</string>
+    <string name="main_button_call_108">Call 108 — emergency ambulance</string>
+    <string name="main_no_dialer">No dialer app found for %1$s.</string>
+
+    <!-- Notifications -->
+    <string name="notification_monitor_channel_name">Emergency monitoring</string>
+    <string name="notification_monitor_channel_description">Shown while MEDIPAL is monitoring motion for a possible emergency.</string>
+    <string name="notification_alert_channel_name">Emergency alerts</string>
+    <string name="notification_alert_channel_description">A suspected shake or impact that needs your confirmation.</string>
+    <string name="notification_monitor_title">Emergency monitoring is ON</string>
+    <string name="notification_monitor_text">Watching for a possible shake or impact. Tap to open MEDIPAL.</string>
+    <string name="alert_notification_title">Possible emergency</string>
+    <string name="alert_notification_text">Tap to review — nothing has been sent yet.</string>
+
+    <!-- Countdown / alert screen -->
+    <string name="alert_banner">POTENTIAL EMERGENCY DETECTED</string>
+    <string name="alert_reason_shake_title">Possible shake detected</string>
+    <string name="alert_reason_shake_body">Your device sensed a shake. This is a guess, not a certainty. If you are safe, tap I\'M SAFE. Nothing has been sent yet.</string>
+    <string name="alert_reason_accident_title">Possible accident detected</string>
+    <string name="alert_reason_accident_body">Your device sensed a possible impact. This is a guess, not a certainty. If you are safe, tap I\'M SAFE.</string>
+    <string name="alert_countdown_initial">30</string>
+    <string name="alert_risk">Detection confidence: a possible event, risk estimate %1$d%%. Not a confirmed crash.</string>
+    <string name="alert_sending">Sending your emergency to MEDIPAL…</string>
+    <string name="alert_sending_short">…</string>
+    <string name="alert_button_send">SEND SOS NOW</string>
+    <string name="alert_button_safe">I\'M SAFE</string>
+    <string name="alert_button_dismiss">Close</string>
+    <string name="alert_button_retry">Retry sending</string>
+    <string name="alert_sent">Recorded (reference %1$s). MEDIPAL is notifying your chosen contacts. It is not a dispatch service.</string>
+    <string name="alert_sent_duplicate">Already recorded (reference %1$s). MEDIPAL is notifying your chosen contacts.</string>
+    <string name="alert_reference_unknown">unavailable</string>
+    <string name="alert_not_sent">NOT sent — %1$s This emergency is queued on your device and has NOT been recorded yet.</string>
+    <string name="alert_cancelled">You marked yourself safe. Nothing was sent.</string>
+    <string name="alert_call_hint">If this is a real emergency, call 112 (or 108 for an ambulance) directly from the main screen.</string>
+</resources>

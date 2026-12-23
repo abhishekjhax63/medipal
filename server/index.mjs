@@ -36,6 +36,9 @@ import { handleLiveBloodRoute } from "./blood/live-routes.mjs";
 import { startScheduler } from "./blood/scheduler.mjs";
 import { handleAmbulanceRoute } from "./ambulance.mjs";
 import { handleEupcharRoute } from "./eupchar.mjs";
+import { handleEmergencyRoute } from "./emergency.mjs";
+import { handleFamilyRoute } from "./family.mjs";
+import { handleLockerRoute } from "./locker.mjs";
 import { databaseHealth } from "./db.mjs";
 import { enforceRateLimit } from "./rate-limit.mjs";
 
@@ -129,6 +132,8 @@ async function handleApi(request, response, url) {
         ambulanceConsole: readiness.ambulanceAdmin ? "live" : "not_configured",
         eupcharDatabase: database.status,
         eupcharAuthGateway: readiness.eupcharAuth ? "configured" : "not_configured",
+        emergencyDatabase: database.status,
+        emergencyMessaging: readiness.emergencyMessaging ? "configured" : "not_configured",
       },
       database,
       bloodDataSources:
@@ -380,6 +385,27 @@ async function handleApi(request, response, url) {
   // E-UPCHAR module (hospital discovery, diagnostics booking and patient management).
   if (path.startsWith("/api/e-upchar/")) {
     const handled = await handleEupcharRoute(request, response, url);
+    if (handled) return true;
+  }
+
+  // Family Safety links (§12) and the Digital Health Locker (§11) are more
+  // specific `/api/emergency/...` prefixes, so they are dispatched BEFORE the
+  // emergency module. The emergency router is deliberately last so its public
+  // tracking links never shadow another module's routes.
+  if (path.startsWith("/api/emergency/family/")) {
+    const handled = await handleFamilyRoute(request, response, url);
+    if (handled) return true;
+  }
+
+  if (path.startsWith("/api/emergency/locker/")) {
+    const handled = await handleLockerRoute(request, response, url);
+    if (handled) return true;
+  }
+
+  // Smart Emergency SOS module (incidents, contacts, medical profile, tracking).
+  // Handled last so its public tracking links never shadow another module's routes.
+  if (path.startsWith("/api/emergency/")) {
+    const handled = await handleEmergencyRoute(request, response, url);
     if (handled) return true;
   }
 

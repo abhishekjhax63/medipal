@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      ACTIVITY_RECOGNITION (API 29+): declared and requested at runtime on API 29+
+      so the platform provides motion/activity context. Honest note: sampling the
+      raw accelerometer/gyroscope for this feature does not strictly require this
+      permission; it is declared per the project spec and so the user sees the
+      platform's expected motion-permission prompt. No sensor reading is ever
+      treated as a confirmed event.
+    -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+
+    <!--
+      POST_NOTIFICATIONS (API 33+): lets us show the persistent "monitoring is ON"
+      notification and the emergency countdown. Requested at runtime; monitoring
+      can still run if the user declines, it simply cannot surface notifications.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+      Foreground service: monitoring must survive the screen turning off, so the
+      service is a foreground service. The "health" type is declared because the
+      service processes body-motion sensor data.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+
+    <!-- Wake lock: keeps the CPU awake so a countdown is not suspended mid-flow. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!--
+      USE_FULL_SCREEN_INTENT (API 34+): required for the fallback notification that
+      can surface the countdown over the lock screen when the OS blocks a direct
+      background activity start. This permission only helps *show* the countdown;
+      it never places a call.
+    -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!--
+      Location is OPTIONAL and only read after the user grants it, to attach a fix
+      to an emergency the user has confirmed. Denying it never blocks SOS: the
+      incident is simply recorded without coordinates.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MedipalEmergency">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          The countdown/confirmation screen. Excluded from recents, single instance
+          so a repeat detection cannot stack, and allowed to appear over the lock
+          screen so a real countdown is not missed.
+        -->
+        <activity
+            android:name=".EmergencyAlertActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
+        <!-- Monitoring runs here. Type "health" is declared; the service also
+             passes the matching type to startForeground on API 34+. -->
+        <service
+            android:name=".EmergencyMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+    </application>
+</manifest>

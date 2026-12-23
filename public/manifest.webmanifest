@@ -1,0 +1,31 @@
+{
+  "name": "MEDIPAL — Your Health, Our Priority",
+  "short_name": "MEDIPAL",
+  "description": "MEDIPAL Smart Emergency SOS, Blood Bank, AI Doctor and E-UPCHAR hospital services. Emergency alerts notify your chosen contacts; MEDIPAL is not a dispatch service.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#E91E4D",
+  "categories": ["health", "medical", "utilities"],
+  "icons": [
+    {
+      "src": "/assets/medipal-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/medipal-icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Emergency SOS", "short_name": "SOS", "url": "/sos" },
+    { "name": "Emergency contacts", "short_name": "Contacts", "url": "/sos/contacts" },
+    { "name": "Medical profile", "short_name": "Profile", "url": "/sos/profile" }
+  ]
+}

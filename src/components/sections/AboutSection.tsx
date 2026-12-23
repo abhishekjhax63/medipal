@@ -115,7 +115,7 @@ export function AboutSection() {
         </Reveal>
 
         <Reveal className="mt-12 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-          <Link to="/" className="btn-primary">
+          <Link to="/blood-bank" className="btn-primary">
             Explore the Blood Bank
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>

@@ -196,6 +196,39 @@ export const config = {
     /** Shared only with a trusted identity gateway, never a browser. */
     gatewaySecret: read("EUPCHAR_AUTH_GATEWAY_SECRET"),
   },
+  /**
+   * Smart Emergency SOS. The notification transport is deliberately generic: a
+   * deployment supplies its own provider, because MEDIPAL has no authorised
+   * relationship with any telecom provider and must never imply that it does.
+   */
+  emergency: {
+    /**
+     * An outbound HTTPS webhook that accepts `{ to, message }` and returns 2xx
+     * once the provider has accepted the alert. This is the ONLY path by which
+     * MEDIPAL sends an emergency notice; without it every notification is stored
+     * as `not_configured` and the UI says nothing was sent.
+     */
+    smsWebhookUrl: read("EMERGENCY_SMS_WEBHOOK_URL"),
+    /** Optional bearer header for the webhook. */
+    smsWebhookToken: read("EMERGENCY_SMS_WEBHOOK_TOKEN"),
+    /** A human label for the provider, shown in delivery logs. */
+    smsProviderLabel: read("EMERGENCY_SMS_PROVIDER_LABEL") || "configured_sms_gateway",
+    /** Sender id / from address passed through to the provider when set. */
+    smsSender: read("EMERGENCY_SMS_SENDER"),
+    /**
+     * Public base URL used to build tracking links (e.g. https://medipal.app).
+     * When unset, links are rendered relative so a misconfigured deployment
+     * cannot emit a link to the wrong host.
+     */
+    trackingBaseUrl: read("EMERGENCY_TRACKING_BASE_URL").replace(/\/+$/, ""),
+    /** How long a tracking link stays valid. Default 24 hours. */
+    trackingTtlMinutes: int("EMERGENCY_TRACKING_TTL_MINUTES", 1440, 15, 43200),
+    /** Default countdown seconds before an un-cancelled detection alerts. */
+    countdownSeconds: int("EMERGENCY_COUNTDOWN_SECONDS", 30, 5, 120),
+    /** Attempts per notification before it is left `failed` for a retry. */
+    notifyAttempts: int("EMERGENCY_NOTIFY_ATTEMPTS", 2, 1, 5),
+    notifyTimeoutMs: int("EMERGENCY_NOTIFY_TIMEOUT_MS", 8000, 1000, 30000),
+  },
   eupchar: {
     /**
      * Platform-admin key for the E-UPCHAR price-management console. Mirrors
@@ -224,6 +257,14 @@ export const readiness = {
    * self-hosted instance still gets an honest status line.
    */
   osm: Boolean(config.osm.nominatimUrl && config.osm.overpassUrl),
+  /**
+   * True only when an outbound messaging webhook is configured. Until then,
+   * emergency notifications are recorded as `not_configured` — MEDIPAL never
+   * reports a queued alert as delivered.
+   */
+  emergencyMessaging: Boolean(config.emergency.smsWebhookUrl),
+  /** Emergency features need the shared database, like the other modules. */
+  emergency: Boolean(config.database.url),
   /**
    * True only when the official e-RaktKosh integration has been issued an
    * authorised base URL AND the paths those credentials expect. MEDIPAL never

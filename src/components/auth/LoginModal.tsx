@@ -4,6 +4,7 @@ import {
   CircleAlert,
   Eye,
   EyeOff,
+  FlaskConical,
   LoaderCircle,
   Mail,
   Phone,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MedipalLogo } from "@/components/ui/MedipalLogo";
+import { useEmergency } from "@/context/EmergencyContext";
 import { EASE_SMOOTH } from "@/lib/animations";
 
 /** Deliberately simple, permissive email shape check (no RFC parsing). */
@@ -102,6 +104,7 @@ function GoogleGlyph() {
  * are never persisted, never logged and never transmitted.
  */
 export function LoginModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { setDemoMode } = useEmergency();
   const [mode, setMode] = useState<AuthMode>("chooser");
   const [emailMode, setEmailMode] = useState<EmailMode>("signin");
   const [phonePhase, setPhonePhase] = useState<"enter" | "otp">("enter");
@@ -255,8 +258,21 @@ export function LoginModal({ open, onClose }: { open: boolean; onClose: () => vo
     runDemo("google", GOOGLE_NOTICE);
   };
 
-  /* ----------------------------- Phone ---------------------------- */
+  /* -------------------------- Demo login -------------------------- */
 
+  /**
+   * Hackathon Demo Login. It does not authenticate anyone; it switches the
+   * app into a labelled demo mode where the emergency module rehearses against
+   * sample data and can never contact a real person.
+   */
+  const handleDemoLogin = () => {
+    setDemoMode(true);
+    setNotice(
+      "Demo mode is on. You are exploring with sample data. No account was created and no real emergency alert can be sent.",
+    );
+  };
+
+  /* ----------------------------- Phone ---------------------------- */
   const normalisedPhone = () =>
     `${countryCode}${phone.replace(/[\s()-]/g, "").replace(/^0+/, "")}`;
 
@@ -491,6 +507,20 @@ export function LoginModal({ open, onClose }: { open: boolean; onClose: () => vo
                   <Mail className="h-4 w-4" aria-hidden />
                   Continue with Email
                 </button>
+
+                <div className="mt-1 border-t border-line pt-3">
+                  <button
+                    type="button"
+                    onClick={handleDemoLogin}
+                    className="btn-secondary w-full justify-center py-3"
+                  >
+                    <FlaskConical className="h-4 w-4" aria-hidden />
+                    Hackathon Demo Login
+                  </button>
+                  <p className="mt-2 text-center text-[0.68rem] leading-relaxed text-content-secondary/80">
+                    Opens labelled demo mode with isolated sample data. No account is created and no real alert is ever sent.
+                  </p>
+                </div>
               </div>
             )}
 

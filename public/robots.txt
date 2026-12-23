@@ -1,0 +1,21 @@
+# MEDIPAL · robots.txt
+#
+# Emergency, tracking and operator surfaces must never be indexed (spec §18):
+# they contain personal contact data, live locations and management consoles.
+
+User-agent: *
+Allow: /
+
+# Private / personal surfaces
+Disallow: /sos
+Disallow: /track
+Disallow: /admin/
+Disallow: /blood-bank/admin
+Disallow: /blood-bank/facility
+Disallow: /e-upchar/admin
+Disallow: /e-upchar/patients
+Disallow: /e-upchar/appointments
+Disallow: /e-upchar/reports
+Disallow: /e-upchar/checkout
+Disallow: /e-upchar/receipt
+Disallow: /api/

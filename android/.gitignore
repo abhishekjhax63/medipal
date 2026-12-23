@@ -1,0 +1,17 @@
+# Gradle
+.gradle/
+build/
+# The wrapper JAR is a binary; generate it locally with `gradle wrapper`.
+gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+
+# Keystores and secrets
+*.jks
+*.keystore
+
+# OS noise
+.DS_Store

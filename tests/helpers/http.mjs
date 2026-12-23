@@ -14,10 +14,21 @@
  * `emit()` is real: `streamChanges` registers `close`/`error` handlers and
  * relies on being called back to clear its keep-alive timer, so a test that
  * exercises the SSE route MUST call `emit("close")` or the run will hang.
+ *
+ * Pass `body` (a plain object) to make the double behave like a JSON request
+ * stream: `readJsonBody` registers its `data`/`end` listeners synchronously, so
+ * the payload is queued on the next tick — after every listener exists. Nothing
+ * is emitted when `body` is omitted, which keeps the read-only routes unchanged.
  */
-export function fakeRequest({ method = "GET", headers = {}, remoteAddress = "127.0.0.1" } = {}) {
+export function fakeRequest({
+  method = "GET",
+  headers = {},
+  remoteAddress = "127.0.0.1",
+  body = undefined,
+} = {}) {
   const handlers = new Map();
-  return {
+  let flushed = false;
+  const request = {
     method,
     headers,
     socket: { remoteAddress },
@@ -25,14 +36,24 @@ export function fakeRequest({ method = "GET", headers = {}, remoteAddress = "127
       const list = handlers.get(event) ?? [];
       list.push(handler);
       handlers.set(event, list);
+      // Only POST/PUT handlers read a body; queue it once, after all listeners
+      // (data, end, error) have been registered in the same synchronous tick.
+      if (body !== undefined && event === "data" && !flushed) {
+        flushed = true;
+        setImmediate(() => {
+          request.emit("data", Buffer.from(JSON.stringify(body), "utf8"));
+          request.emit("end");
+        });
+      }
       return this;
     },
-    emit(event) {
-      for (const handler of handlers.get(event) ?? []) handler();
+    emit(event, ...args) {
+      for (const handler of handlers.get(event) ?? []) handler(...args);
       return this;
     },
     destroy() {},
   };
+  return request;
 }
 
 /** Collects everything the route writes, so a test can assert on it. */

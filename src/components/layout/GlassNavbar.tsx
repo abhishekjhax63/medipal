@@ -7,7 +7,8 @@ import { useUI } from "@/context/UIContext";
 import { cn } from "@/lib/cn";
 
 const experiences = [
-  { id: "blood-bank", label: "Blood Bank", short: "Blood", to: "/" },
+  { id: "emergency", label: "Emergency SOS", short: "SOS", to: "/sos" },
+  { id: "blood-bank", label: "Blood Bank", short: "Blood", to: "/blood-bank" },
   { id: "ai-doctor", label: "AI Doctor", short: "AI", to: "/ai-doctor" },
   { id: "e-upchar", label: "E-UPCHAR", short: "E-UPCHAR", to: "/e-upchar" },
   { id: "ambulance", label: "Ambulance", short: "Ambulance", to: "/ambulance" },
@@ -17,10 +18,12 @@ type ExperienceId = (typeof experiences)[number]["id"];
 
 /** Longer prefixes must be tested first so `/e-upchar` never falls through. */
 function resolveExperience(pathname: string): ExperienceId {
+  if (pathname.startsWith("/sos") || pathname.startsWith("/track")) return "emergency";
   if (pathname.startsWith("/e-upchar")) return "e-upchar";
   if (pathname.startsWith("/ai-doctor")) return "ai-doctor";
   if (pathname.startsWith("/ambulance")) return "ambulance";
-  if (pathname.startsWith("/blood-bank")) return "blood-bank";
+  // The home route is the Smart Emergency SOS experience.
+  if (pathname === "/") return "emergency";
   return "blood-bank";
 }
 
@@ -92,13 +95,14 @@ export function GlassNavbar() {
               MEDIPAL
             </span>
             <span className="mt-1 font-manrope text-[0.5rem] uppercase tracking-[0.28em] text-content-secondary">
-              Blood &middot; AI &middot; E-UPCHAR &middot; Ambulance
+              SOS &middot; Blood &middot; AI &middot; E-UPCHAR
             </span>
           </span>
         </Link>
 
-        {/* Primary experience switches: Blood Bank, AI Doctor, E-UPCHAR, Ambulance.
-            Scrolls horizontally on the narrowest phones instead of squashing. */}
+        {/* Primary experience switches, Emergency SOS first, then Blood Bank,
+            AI Doctor, E-UPCHAR, Ambulance. Scrolls horizontally on the narrowest
+            phones instead of squashing. */}
         <nav
           aria-label="Primary experiences"
           className="no-scrollbar relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-full border border-line bg-white/60 p-1 backdrop-blur-xl sm:flex-none"
