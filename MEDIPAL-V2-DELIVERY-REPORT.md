@@ -552,3 +552,98 @@ Consultation`, `open_emergency_sos`, `mujhe madad chahiye`).
 6. **`npm audit` on the Vercel build reported 5 advisories** (1 moderate, 2 high,
    2 critical) in the dependency tree. Not investigated in this increment.
 
+---
+
+## 12. Final production increment (spec §1–§18, "Final Production-Ready")
+
+This section maps to the later, wider brief *MEDIPAL — Final Production-Ready
+Healthcare Platform*. It reports only what was done and verified in this
+increment; where a step needed a credential this environment does not hold, it is
+stated plainly rather than claimed.
+
+### 12.1 Commit & repository
+
+| Item | Value |
+| --- | --- |
+| Commit (this increment) | `277381e` — *Complete the final feature set and ship a smaller, installable bundle* |
+| Branch | `refurbishment-v2.0` — **pushed** to `origin` (`b6ca0a4..277381e`) |
+| Remote | `https://github.com/abhishekjhax63/medipal.git` |
+| Diff | 30 files, +6,911 / −93 |
+| Effect on Vercel | Each push to `refurbishment-v2.0` triggers an automatic preview rebuild via the GitHub ↔ Vercel integration |
+
+### 12.2 What this increment added
+
+| Change | Spec | Evidence |
+| --- | --- | --- |
+| Smart Hospital & Bed Finder — public finder + operator console with real OSM facilities and verified provider bed reports (honest "call to confirm") | §3, §6 | routes `/hospital-beds`, `/hospital-beds/console`; `server/beds.mjs`; tests |
+| AI Scanner — one page, four tools (medicine, prescription, report, skin) over the real camera/upload + Gemini multimodal, refusing to render an extraction when the model is unreachable | §6 | route `/scan`; `server/scan.mjs`; `tests/integration/healthcare-routes.test.mjs` |
+| Emergency Health ID — private profile + scoped, expiring, revocable share links | §6 (Locker/ID) | routes `/health-id`, `/health-id/:token`; `server/health-id.mjs`; tests |
+| Search radius options **2 / 5 / 10 / 25 / 50 km** and **automatic radius widening** when nothing is found nearby, informing the user at each step | §3 | `RADIUS_OPTIONS_KM`; `FacilityFinder` widening loop |
+| Medi Voice handlers for the three new modules, restoring server↔client parity | §7 | `src/voice/registry.ts`; `voice-registry.test.mjs` green |
+| Route-level code splitting + a conservative service worker (PWA install, offline shell, never caches `/api/*`) | §9, §14 | `src/App.tsx`, `public/sw.js`, `src/main.tsx` |
+
+**Initial JavaScript reduced from 1,559.87 kB (415.93 kB gzip) to 486.66 kB
+(146.85 kB gzip)** — ≈69 % smaller first load on a slow mobile connection. The
+heavy 3D `AIScene` (984.55 kB) is now a separate chunk fetched only on the AI
+Doctor route.
+
+### 12.3 Status of the 12 core features
+
+| # | Feature | Status |
+| --- | --- | --- |
+| 01 | Smart Emergency SOS | **Implemented** — one-tap + hold, sensor detection (web + Android source), 30 s countdown, offline queue, honest delivery states |
+| 02 | Blood Bank | **Preserved** — live facility search + request workflow; live stock needs an authorized provider |
+| 03 | Smart Hospital & Bed Finder | **Implemented this increment** — real OSM facilities; bed counts only from a verified provider, else "call to confirm" |
+| 04 | AI Doctor | **Implemented** — Gemini text + voice consultation, non-diagnostic |
+| 05 | AI Medicine Scanner | **Implemented this increment** |
+| 06 | AI Prescription Scanner | **Implemented this increment** (structured extraction + uncertainty, no invention) |
+| 07 | AI Medical Report Decoder | **Implemented this increment** (preserves original values / ranges) |
+| 08 | AI Skin Health Assistant | **Implemented this increment** (non-diagnostic observations + urgent-care guidance) |
+| 09 | Diagnostic & Test Finder | **Implemented** via the E-UPCHAR directory (real data, no invented tests) |
+| 10 | Doctor Near You | **Implemented this increment** — real facilities; no fabricated rosters or ratings |
+| 11 | Digital Health Locker & Emergency Health ID | **Implemented this increment** |
+| 12 | Family Safety & Emergency Tracking | **Implemented** — consent-based linking + expiring tracking links |
+
+### 12.4 Integration status (verified this increment only where stated)
+
+| Area | Status |
+| --- | --- |
+| Live location engine | Centralised: browser Geolocation + server-side reverse geocoding; a denial falls back to manual city/district/PIN. A fixed city is **never** silently substituted. |
+| Real healthcare data | OpenStreetMap (Nominatim + Overpass) — **live, no key required**. Blood stock, bed counts and diagnostic slots require an authorized provider; until one reports, the UI says "call to confirm" and shows nothing invented. |
+| Gemini API | **Live** locally (`.env.server`); set on Vercel as a sensitive variable. `liveAudio: false` — audio uses the browser's own speech APIs. |
+| Global Medi Voice | **Implemented** — 23 tools, closed-enum navigation, sensitive-action confirmations, on-device emergency fallback |
+| AI Doctor voice | **Implemented** — full-screen consultation layer |
+| Emergency SOS | **Implemented** — web now; Android companion is complete source but unbuilt |
+| Database | Migrations **001–011** applied locally (`npm run db:setup`); on Vercel no `DATABASE_URL` is set, so DB-backed routes report `not_configured` |
+
+### 12.5 Verification performed in this increment
+
+```
+npx tsc --noEmit   → clean (exit 0)
+npm test           → tests 301 · pass 301 · fail 0 · skipped 0
+npm run build      → vite build ✓  (main chunk 486.66 kB / 146.85 kB gzip)
+npm run db:setup   → applied through 011_emergency_health_id.sql
+```
+
+Twenty of those tests are the new healthcare-route suite (`beds`, `scan`,
+`health-id`), which asserts the honesty contract directly: a facility with nothing
+reported is served with `confirmByPhone: true`; impossible counts are rejected; a
+scan with no AI configured returns `AI_NOT_CONFIGURED` instead of an empty
+extraction; a Health ID share withholds every unselected field and 410s once
+revoked.
+
+### 12.6 Deploy — what happened and what did not
+
+- **Done:** the verified work is committed and **pushed** to `origin/refurbishment-v2.0` (§17 steps 11–12).
+- **Blocked:** production **promotion** (`vercel --prod`) could not be run from this environment — the Vercel CLI reports *"Logged out."* and no `VERCEL_TOKEN` is present in the environment. The push relies on the project's GitHub integration to rebuild a **preview**; promoting it to the production alias requires a Vercel login.
+- The existing production alias from the previous increment (`https://medipal-chi.vercel.app`) still serves commit `db61de2`; it will not include this increment until a promotion is run.
+
+### 12.7 Remaining limitations for this increment
+
+1. **No production promotion from here** (§17 step 13). Needs `vercel login` or a `VERCEL_TOKEN`; the push is done, promotion is the only outstanding step.
+2. **No `DATABASE_URL` on Vercel** — DB-backed modules report `not_configured` there (unchanged from §9).
+3. **Android sources still uncompiled** — no Gradle/Android SDK/JDK-17 here (§9).
+4. **Physical-device mobile testing not performed** — no phone/browser in this environment; §16 device checks are unverified.
+5. **UI-wide Hindi/English switching is not implemented.** Medi Voice answers and understands Hindi/Hinglish, and its language can be switched, but the page copy itself is English-only. A full i18n pass over ~40 pages was not attempted and is not claimed.
+6. **Live availability feeds (blood stock, bed counts, diagnostic slots) remain provider-dependent**; without an authorized feed each module shows the honest fallback rather than fabricated numbers.
+
