@@ -12,11 +12,12 @@ Spec: `_# MEDIPAL….txt` (Refurbishment V2.0, §1–§20)
 | --- | --- |
 | Smart Emergency SOS (§3) as feature **01** | **Implemented**, integrated, tested |
 | Web PWA (Vite + React 19 + TS) | **Builds green** (`npm run build`) |
-| Node API + PostgreSQL schema | **204 tests passing, 0 failing** |
+| Node API + PostgreSQL schema | **281 tests passing, 0 failing** |
 | Native Android companion (§4) | **Source complete, NOT compiled** — no Android toolchain here |
 | §11 Digital Health Locker, §12 Family Safety Dashboard | **Implemented**, tested |
+| Medi Voice — global AI voice assistant (§1–§10 of the voice spec) | **Implemented**, tested; see §11 of this report |
 | GitHub deployment | **Committed + pushed** (feature branch + backup branch) |
-| Vercel deployment | **V2.0 preview live & public**; production still on the pre-refurbishment build |
+| Vercel deployment | **Production promoted** to the V2.0 + Medi Voice build (§11) |
 
 Nothing in this report is asserted unless it was observed. Where a step could not
 be completed, it is listed under **Known limitations** with the exact reason.
@@ -44,9 +45,10 @@ is preserved on `backup/pre-refurbishment-v2`.
 
 | Surface | URL | State |
 | --- | --- | --- |
-| **V2.0 preview (public)** | `https://medipal-git-refurbishment-v20-docunexus.vercel.app` | Live — serves this work (`refurbishment-v2.0`) |
-| Production | `https://medipal-docunexus.vercel.app` | Live but still on the **pre-refurbishment** commit `fb6b8b4` |
-| Production alias | `https://medipal-chi.vercel.app` | Same as above |
+| **Production** | `https://medipal-docunexus.vercel.app` | Live on the V2.0 + Medi Voice build (`31de5e4`) |
+| Production alias | `https://medipal-chi.vercel.app` | Same deployment |
+| Deployment URL | `https://medipal-i6nsbk084-docunexus.vercel.app` | The promoted deployment itself |
+| Branch preview | `https://medipal-git-refurbishment-v20-docunexus.vercel.app` | Live — rebuilt from `refurbishment-v2.0` |
 | Vercel project | `docunexus/medipal` (`prj_rgMrq1PpVnVIRHLWALmXVM5UgZhg`) | Linked via `vercel link` |
 | GitHub branch | `https://github.com/abhishekjhax63/medipal/tree/refurbishment-v2.0` | Live |
 | Public tracking link format | `https://<your-domain>/track/:token` | Implemented; base URL is set by `EMERGENCY_TRACKING_BASE_URL` |
@@ -55,9 +57,8 @@ The GitHub ↔ Vercel integration is active, so each push to `refurbishment-v2.0
 rebuilds the preview automatically. Deployment Protection (Vercel Authentication)
 was turned **off** on the project so the URLs are publicly reachable.
 
-Promoting V2.0 to the production domain was **not** done — that is a deliberate
-one-command step (`vercel --prod`, or merging `refurbishment-v2.0` into `main`),
-left for you to trigger.
+Production was promoted on 2026-12-23 with `vercel --prod`; all four URLs above
+were confirmed to serve the same hashed bundle as the committed source (§11.4).
 
 ### 2.3 Android APK
 
@@ -225,10 +226,12 @@ instead of being swallowed into `index.html`.
 
 ## 9. Known limitations (honest)
 
-1. **The production domain still serves the old build.** V2.0 is live and public
-   on the branch preview, but `medipal-docunexus.vercel.app` was left on the
-   pre-refurbishment commit on purpose. Promotion is one command
-   (`vercel --prod`) or one merge into `main`.
+1. **The Vercel deployment serves the frontend only.** Production *was* promoted
+   on 2026-12-23 (see §2.2), but the Node API is a long-running process with a
+   PostgreSQL pool and an SSE stream, so `vercel.json` has never deployed it:
+   every `/api/*` path on the Vercel URLs returns a real `404`. The app detects
+   this and reports the affected integrations as `not_configured` rather than
+   failing. Hosting the API is covered in §10 and §11.4.
 2. **No Android APK.** No Gradle, no Android SDK, and JDK 26 ≠ the project's
    JDK 17 target. The `android/` sources are complete but **never compiled**;
    treat them as unverified until built on a real toolchain.
@@ -296,3 +299,162 @@ gradle wrapper --gradle-version 8.7
 ```bash
 npx tsc --noEmit && npm test && npm run build
 ```
+
+---
+
+## 11. Medi Voice — global AI voice assistant (implemented 2026-12-23)
+
+A later increment on top of V2.0, specified by the *MEDIPAL — Global AI Voice
+Assistant & AI Doctor Voice Upgrade* brief (§1–§10 of that document). It is
+addressed to that brief's section numbers below. MEDIPAL's name, logo, theme,
+tagline, database, existing features and deployment configuration are unchanged.
+
+| Item | Value |
+| --- | --- |
+| Implementation commit | `4c0f75b` — *Add Medi Voice: Gemini-powered global voice assistant and AI Doctor voice mode* |
+| Follow-up commit | `31de5e4` — *Keep local secret env files off Vercel build machines* (adds `.vercelignore`) |
+| Branch | `refurbishment-v2.0` (pushed) |
+| New tests | **77**, in 3 files; suite total now **281 passing, 0 failing** |
+| Production | `https://medipal-chi.vercel.app` / `https://medipal-docunexus.vercel.app` |
+
+### 11.1 What was built
+
+- **§1 Global assistant.** `<VoiceAssistant />` is mounted in `App.tsx` outside
+  the animated route container, so the floating microphone button is present on
+  every page and never unmounts mid-conversation. Tap-to-talk, live transcripts,
+  text-input fallback, follow-ups, and an interrupt control.
+- **§2 Provider integration.** `server/voice.mjs` calls the provider server-side
+  with the key from the environment and streams the reply as Server-Sent Events
+  with a 120 s shared deadline and a 15 s keep-alive heartbeat. `GEMINI_API_KEY`
+  is read only by `server/`, never reaches the browser, and `GET /api/voice/info`
+  returns a manifest that deliberately contains **no** provider, model, endpoint
+  or key (asserted by a test).
+  - **Deliberate, documented deviation:** the call uses Gemini's documented
+    **OpenAI-compatible surface** rather than the native SDK, and the server
+    reports `liveAudio: false`. The brief's "Gemini Live API where supported" is
+    therefore reported as *not* supported here instead of being claimed.
+- **§3 Action execution, not a chatbot.** The Voice Action Registry is split on
+  purpose: **the server owns the tool schemas** (`server/voice/tools.mjs`) and the
+  **client owns the handlers** (`src/voice/registry.ts`). `/api/voice/turn`
+  returns the requested tool call and stops; the client executes it against the
+  real router/context and posts the result back as a `tool` message. All 20 named
+  tools exist: `navigate_to_page`, `open_emergency_sos`,
+  `start_emergency_monitoring`, `stop_emergency_monitoring`,
+  `find_nearby_hospitals`, `search_blood_donors`, `search_blood_banks`,
+  `create_blood_request`, `search_diagnostic_tests`, `find_doctors`,
+  `open_ai_doctor`, `open_medical_reports`, `share_emergency_location`,
+  `manage_emergency_contacts`, `request_appointment`, `change_language`,
+  `read_notifications`, `open_family_dashboard`, `go_back`, `go_home`.
+  `navigate_to_page.path` is a closed `enum`, so the model cannot navigate off
+  the sanctioned routes; `find_nearby_hospitals` and the blood tools call the
+  real facility/blood APIs and render whatever the backend actually returns.
+- **§4 Multi-step commands.** One user turn may chain up to 3 tool rounds,
+  carrying conversation history (capped at 24 messages) so a follow-up such as
+  "MRI kahan hota hai" still knows the location from the previous turn. Anything
+  in `SENSITIVE_TOOLS` is held behind an on-screen confirmation.
+- **§5 Emergencies.** `src/voice/emergencyIntent.ts` matches clear emergency
+  phrases in English, Hindi and Hinglish **on the device, before any network
+  call**, so it works with the provider unreachable or unconfigured. The SOS
+  screen cannot be opened into a silent alert: it only ever opens the existing
+  confirmation countdown, and the reply text never claims a dispatch.
+- **§6 AI Doctor.** The existing module was upgraded, not duplicated: a *Start
+  Voice Consultation* button opens a full-screen `VoiceConsultation` layer with
+  live transcripts, mute/unmute, an end control and a conversation summary. The
+  `open_ai_doctor` tool deep-links with `?topic=`, which opens the consultation
+  pointed at the subject the user asked about. The AI Doctor's existing
+  non-diagnosis and "not a licensed doctor" rules are inherited unchanged.
+- **§7 UI.** White / soft-pink / deep-red theme preserved. Animated orb,
+  glassmorphism panel, liquid waveform driven by **real** microphone amplitude,
+  a mobile bottom sheet, and nine states (ready, listening, understanding,
+  processing, executing, speaking, permission_required, offline, error) driven by
+  actual microphone/stream/speech events — not by a timer.
+- **§8 Wake word.** Web: active-session recognition only, reported as
+  `wakeWord: "tap_to_talk"`; the app does **not** claim a browser can hear a wake
+  word while closed or while the phone is locked. Android: `MediVoiceWake.kt`,
+  foreground-only and toggle-gated, released on backgrounding, using the platform
+  recogniser, with a just-in-time `RECORD_AUDIO` request.
+- **§9 Privacy.** Explicit microphone consent; authenticated, user-scoped tool
+  execution via the app's own context; server-side validation
+  (`normaliseVoiceMessages` rejects a payload with no user turn, drops orphan and
+  unknown tool results, and re-encodes malformed arguments to `{}`); rate limiting
+  (40 turns / 5 min); conversation deletion; **no raw audio is stored or
+  transmitted**; only the current path, language and area label are sent as
+  context. Pasted instructions are treated as a user turn only, so injected text
+  cannot by itself trigger an action — every action still runs through the
+  registry's own validation and confirmation gate.
+- **Android `RECORD_AUDIO`** is requested only when the user switches the wake
+  word on; every other feature works with it denied.
+
+### 11.2 Tested voice commands (automated)
+
+`tests/unit/voice-emergency.test.mjs` — matched as emergencies, in all three
+languages: *"help me"*, *"emergency help"*, *"call an ambulance"*, *"I met with
+an accident"*, *"mujhe madad chahiye"*, *"ambulance chahiye"*, *"mera accident ho
+gaya"*, *"seene mein dard, ambulance bulao"*, *"emergency contacts ko alert
+karo"*, *"खून बह रहा है"*, *"मदद चाहिए तुरंत"*. `"I am feeling unwell"` stays
+quiet on its own but fires with *"…, please help me now"*.
+
+Deliberately **not** treated as emergencies: *"Hospital dikhao"*, *"Find a
+doctor"*, *"Mujhe O negative blood chahiye"*, *"MRI kahan hota hai"*, *"Blood bank
+kahan hai"*, *"Help me find a hospital"*, *"help me book an appointment"*, and
+empty/whitespace input.
+
+`tests/unit/voice-registry.test.mjs` pins the client vocabulary to the server's
+tool schemas (names, order, routes, blood groups, sensitive set) so the two can
+never drift, and asserts that navigation cannot escape the app.
+
+`tests/integration/voice-routes.test.mjs` exercises the HTTP surface with no
+provider configured (the state of a fresh deployment): `configured: false`,
+`VOICE_NOT_CONFIGURED` returned **before** any SSE frame, no provider/model/key
+leak, and the client told that emergency commands still work.
+
+**Not machine-tested here (no browser, microphone or phone in this environment):**
+live Hindi/Hinglish speech recognition accuracy, the visual states, the Android
+wake word, and iOS/Android in-browser behaviour. These are listed in §11.5.
+
+### 11.3 How to run the assistant
+
+```bash
+cp .env.server.example .env.server
+# set GEMINI_API_KEY=<your key from https://aistudio.google.com/apikey>
+npm run dev            # web :5173 + API :8787; GET /api/health shows voiceAssistant
+```
+
+`GET /api/health` reports `voiceAssistant: "live"` once `GEMINI_API_KEY` (or
+`AI_BASE_URL` + `AI_API_KEY`) is set, and `"not_configured"` otherwise. With no
+key the assistant says so and still handles emergency commands.
+
+### 11.4 Deployment & environment — the two open items
+
+1. **No `GEMINI_API_KEY` was available**, so the AI-backed assistant is
+   **inactive in production**: `/api/voice/info` 404s, the client reports
+   `configured: false`, and it answers with the "not configured on this server"
+   line while still handling *"help me"* locally. Supply a key and it activates
+   without a code change.
+2. **The Vercel project hosts the frontend only.** `vercel env ls` reports **no
+   environment variables at all**, and there is no serverless function, so every
+   `/api/*` path on the Vercel URLs is a real `404` (§9, limitation 1). The Node
+   API must be hosted as a long-running process for `/api/voice/turn` to exist.
+
+Verified on the live production URLs: `/`, `/ai-doctor`, `/blood-bank` and `/sos`
+return `200`; `/api/health` and `/api/voice/info` return `404`; and the served
+bundle contains the Medi Voice code (`Start Voice Consultation`,
+`open_emergency_sos`, `mujhe madad chahiye`).
+
+### 11.5 Remaining limitations for this increment
+
+1. **Assistant inactive until a key is set** and the API is hosted (§11.4).
+2. **`liveAudio: false`.** Real-time bidirectional audio is not implemented; the
+   browser's own speech recognition and synthesis are the audio path, and the
+   server reports this honestly rather than claiming Live API support.
+3. **Android wake word is unverified.** `MediVoiceWake.kt` and
+   `MediVoiceEmergency.kt` are complete source but were **never compiled** — no
+   Gradle or Android SDK here (§9, limitation 2).
+4. **High-risk phrases are still keyword-matched** by the local fallback. It is a
+   deliberately conservative matcher (a weak phrase needs an urgency word or a
+   second weak phrase), but it is not a classifier.
+5. **Conversation history is in memory only.** Closing the tab clears it; nothing
+   is persisted, and no transcript is stored server-side.
+6. **`npm audit` on the Vercel build reported 5 advisories** (1 moderate, 2 high,
+   2 critical) in the dependency tree. Not investigated in this increment.
+
