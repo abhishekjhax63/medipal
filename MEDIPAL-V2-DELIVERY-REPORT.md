@@ -17,7 +17,8 @@ Spec: `_# MEDIPAL….txt` (Refurbishment V2.0, §1–§20)
 | §11 Digital Health Locker, §12 Family Safety Dashboard | **Implemented**, tested |
 | Medi Voice — global AI voice assistant (§1–§10 of the voice spec) | **Implemented**, tested; see §11 of this report |
 | GitHub deployment | **Committed + pushed** (feature branch + backup branch) |
-| Vercel deployment | **Production promoted** to the V2.0 + Medi Voice build (§11) |
+| Vercel deployment | **Production promoted** to the V2.0 + Medi Voice build, **including the `/api/*` backend** (§11) |
+| Vercel API (`server/` hosted as a serverless function) | **Live and verified** — Medi Voice, AI Doctor and facility search answer in production (§11.4) |
 
 Nothing in this report is asserted unless it was observed. Where a step could not
 be completed, it is listed under **Known limitations** with the exact reason.
@@ -32,6 +33,8 @@ be completed, it is listed under **Known limitations** with the exact reason.
 | --- | --- |
 | Remote | `https://github.com/abhishekjhax63/medipal.git` |
 | Commit (this work) | `5e211b24031fc2855927a69307db2accf5a9d7e0` |
+| Latest code commits (this work) | `db61de2` — API hosted on Vercel · `9536e69` — multi-segment `/api` rewrite committed |
+| API-hosting commit | `db61de2` — *Host the API on Vercel by reusing the one router instead of reimplementing it* (11 files, +483 / −366) |
 | Local branch | `refurbishment-v2.0` (tracks `origin/refurbishment-v2.0`) |
 | Feature branch pushed | `origin/refurbishment-v2.0` |
 | Backup branch pushed | `origin/backup/pre-refurbishment-v2` (points at the pre-work head `fb6b8b4`) |
@@ -45,9 +48,8 @@ is preserved on `backup/pre-refurbishment-v2`.
 
 | Surface | URL | State |
 | --- | --- | --- |
-| **Production** | `https://medipal-docunexus.vercel.app` | Live on the V2.0 + Medi Voice build (`31de5e4`) |
-| Production alias | `https://medipal-chi.vercel.app` | Same deployment |
-| Deployment URL | `https://medipal-i6nsbk084-docunexus.vercel.app` | The promoted deployment itself |
+| **Production (stable alias)** | `https://medipal-chi.vercel.app` | Serves the `db61de2` deployment |
+| Deployment URL (immutable) | `https://medipal-lpxki7dqu-docunexus.vercel.app` | The promoted deployment, **curl-verified** incl. `/api/*` |
 | Branch preview | `https://medipal-git-refurbishment-v20-docunexus.vercel.app` | Live — rebuilt from `refurbishment-v2.0` |
 | Vercel project | `docunexus/medipal` (`prj_rgMrq1PpVnVIRHLWALmXVM5UgZhg`) | Linked via `vercel link` |
 | GitHub branch | `https://github.com/abhishekjhax63/medipal/tree/refurbishment-v2.0` | Live |
@@ -57,8 +59,12 @@ The GitHub ↔ Vercel integration is active, so each push to `refurbishment-v2.0
 rebuilds the preview automatically. Deployment Protection (Vercel Authentication)
 was turned **off** on the project so the URLs are publicly reachable.
 
-Production was promoted on 2026-12-23 with `vercel --prod`; all four URLs above
-were confirmed to serve the same hashed bundle as the committed source (§11.4).
+Production was promoted on 2026-12-23 with `vercel --prod`. Two production
+deployments were made in this increment: the first (`medipal-44tnfyhcz-…`)
+served the frontend and a single-segment `/api/*`, and the second
+(`medipal-lpxki7dqu-…`) added the multi-segment rewrite (`9536e69`, on top of the
+API-hosting commit `db61de2`) that makes the whole API reachable. The live
+production URL and the `/api/*` surface were then curl-verified (§11.4).
 
 ### 2.3 Android APK
 
@@ -124,7 +130,7 @@ unverified at the compiler level. See §9.
 | 16 | Functional audit — every button works or explains why | Done for new surfaces (honesty panels) |
 | 17 | QA / test suite | Done — 204 tests passing |
 | 18 | Performance & SEO, exclude private pages from indexing | Done — robots.txt + per-page `noindex` |
-| 19 | GitHub + Vercel deploy, preserve repo, backup branch | GitHub done; Vercel config committed, **not deployed** |
+| 19 | GitHub + Vercel deploy, preserve repo, backup branch | Done — GitHub pushed and Vercel live, **frontend and `/api/*` backend** |
 | 20 | Final deliverable report | This document |
 
 ---
@@ -226,12 +232,18 @@ instead of being swallowed into `index.html`.
 
 ## 9. Known limitations (honest)
 
-1. **The Vercel deployment serves the frontend only.** Production *was* promoted
-   on 2026-12-23 (see §2.2), but the Node API is a long-running process with a
-   PostgreSQL pool and an SSE stream, so `vercel.json` has never deployed it:
-   every `/api/*` path on the Vercel URLs returns a real `404`. The app detects
-   this and reports the affected integrations as `not_configured` rather than
-   failing. Hosting the API is covered in §10 and §11.4.
+1. **The Vercel deployment hosts the API, but no database is attached.** As of
+   `db61de2` the whole `/api/*` surface is served on Vercel by a serverless
+   function (`api/[...path].mjs`) that reuses the same router as the local server,
+   so Medi Voice, the AI Doctor and OpenStreetMap facility search all answer in
+   production (§11.4). What is *not* attached is a `DATABASE_URL`: the supplied
+   Vercel token cannot provision a Marketplace Postgres (it is project/team
+   scoped — `vercel integration list` returns *"Team not found."*). Every route
+   that needs the database therefore reports `not_configured` (`GET
+   /api/blood/sources` returns **503 `DB_NOT_CONFIGURED`**) rather than 404ing or
+   inventing data. Setting `DATABASE_URL` on the project is the one remaining step
+   to light up the DB-backed modules (Blood, Ambulance, E-UPCHAR, Emergency,
+   Locker, Family).
 2. **No Android APK.** No Gradle, no Android SDK, and JDK 26 ≠ the project's
    JDK 17 target. The `android/` sources are complete but **never compiled**;
    treat them as unverified until built on a real toolchain.
@@ -280,9 +292,22 @@ vercel --prod     # production
 
 `vercel.json` builds the Vite frontend to `dist`, rewrites non-`/api` routes to
 `index.html` (SPA), adds long-lived caching for hashed assets, and sets
-`X-Robots-Tag: noindex` on private routes. The Node API (long-running process +
-PostgreSQL pool + SSE stream) must be hosted separately; point the deployment at
-it, and set `EMERGENCY_TRACKING_BASE_URL` to the public origin.
+`X-Robots-Tag: noindex` on private routes. The `/api/*` surface is deployed too,
+as a serverless function: `api/[...path].mjs` wraps the same `handleApi` router
+that `server/index.mjs` uses, so the hosted and local deployments cannot drift.
+Two `vercel.json` details are load-bearing and should not be removed:
+
+- `"functions": { "api/**/*.mjs": { "maxDuration": 60 } }` — the ceiling for the
+  AI/voice routes, which stream.
+- the rewrite `{ "source": "/api/:path*", "destination": "/api/[...path]" }` —
+  without it Vercel compiles `[...path].mjs` as a **single** path segment and
+  every multi-segment `/api/*` path (e.g. `/api/voice/info`) 404s.
+
+Set `GEMINI_API_KEY` (type *sensitive*) and `AI_MODEL` for all environments, and
+`DATABASE_URL` for the DB-backed modules; in production there is no `.env.server`,
+so readiness comes purely from the project's environment variables. Point the
+deployment at the API origin and set `EMERGENCY_TRACKING_BASE_URL` to the public
+origin.
 
 ### Android
 
@@ -313,9 +338,11 @@ tagline, database, existing features and deployment configuration are unchanged.
 | --- | --- |
 | Implementation commit | `4c0f75b` — *Add Medi Voice: Gemini-powered global voice assistant and AI Doctor voice mode* |
 | Follow-up commit | `31de5e4` — *Keep local secret env files off Vercel build machines* (adds `.vercelignore`) |
+| API-hosting commit | `db61de2` — *Host the API on Vercel by reusing the one router instead of reimplementing it* |
+| Multi-segment rewrite commit | `9536e69` — *Commit the Vercel rewrite that makes multi-segment /api routes reachable* |
 | Branch | `refurbishment-v2.0` (pushed) |
 | New tests | **77**, in 3 files; suite total now **281 passing, 0 failing** |
-| Production | `https://medipal-chi.vercel.app` / `https://medipal-docunexus.vercel.app` |
+| Production | `https://medipal-lpxki7dqu-docunexus.vercel.app` (alias `https://medipal-chi.vercel.app`) — API live |
 
 ### 11.1 What was built
 
@@ -452,24 +479,63 @@ Everything below was measured against the supplied key, not assumed:
 | Key in the client bundle | **absent** — `dist/` was scanned for the key, the key prefix, the endpoint and `GEMINI_API_KEY`; none appear |
 
 **Vercel.** `GEMINI_API_KEY` (type `sensitive` — never readable, not even by
-`vercel env pull`) and `AI_MODEL` are now set for **production, preview and
-development**. Be clear about the limit: **these are inert until the Node API is
-hosted.** The Vercel project still has no serverless function, so every `/api/*`
-path on the Vercel URLs is a real `404` (§9, limitation 1) — the AI-backed
-assistant works wherever `server/` runs, not on the static Vercel URL. Everything
-that does not need a server (the whole UI, the floating mic, tap-to-talk, and the
-on-device emergency fallback) works there regardless.
+`vercel env pull`) and `AI_MODEL` are set for **production, preview and
+development**. Until `db61de2` these were inert, because a Vite build produced
+static files only and every `/api/*` path 404'd. The API is now **hosted on
+Vercel** as well, so the key is live in production.
 
-Also verified on the live production URLs: `/`, `/ai-doctor`, `/blood-bank` and
-`/sos` return `200`, and the served bundle contains the Medi Voice code
-(`Start Voice Consultation`, `open_emergency_sos`, `mujhe madad chahiye`).
+How it is hosted, in three moves:
+
+1. **One router, two hosts.** The entire `/api/*` surface was extracted from
+   `server/index.mjs` into `server/app.mjs` as `handleApi(request, response,
+   url)`. `server/index.mjs` now *only* binds a port and serves `dist/`; a new
+   `api/[...path].mjs` is the Vercel entry point — no listener, no static files,
+   no background scheduler, `maxDuration: 60`. Both hosts call the same router,
+   so a hosted and a local deployment cannot drift. Any unrouted path returns an
+   explicit `404 {"error":"Unknown API route."}`; nothing is invented.
+2. **A multi-segment rewrite was required.** Vercel's `api/` builder compiles
+   `[...path].mjs` into a **single-segment** route (`^/api/([^/]+)/?$`) and 404s
+   anything deeper — `/api/health` worked while `/api/voice/info` did not. This
+   was diagnosed by reading the generated `.vercel/output/config.json` from a
+   local `vercel build --prod`, then fixed with the explicit rewrite
+   `{ "source": "/api/:path*", "destination": "/api/[...path]" }`, committed as
+   `9536e69`.
+3. **Rate limiting survived the proxy.** Behind Vercel every request's
+   `request.socket` is the proxy, which collapsed all visitors into one
+   rate-limit bucket. A new `clientIp(request)` helper (`server/http.mjs`)
+   prefers `x-forwarded-for` / `x-real-ip`, and every route module
+   (`voice`, `ambulance`, `family`, `locker`, `emergency`, `blood/live-routes`)
+   now keys its limiter on it. Forwarded headers are trusted *only* for
+   throttling, never for an authorization decision.
+
+**Verified against the live production deployment** (`https://medipal-lpxki7dqu-docunexus.vercel.app`,
+`db61de2`):
+
+| Check | Result |
+| --- | --- |
+| `GET /api/health` | `200` — `ai: "live"`, `voiceAssistant: "live"`, `facilityDirectory: "live"`, DB-backed entries `not_configured` |
+| `GET /api/voice/info` | `200` — `configured: true`, all 20 tools, no key/model/endpoint leaked |
+| `GET /api/ai/capabilities` | `200` — `{text:true, images:false, videoFrames:false}` |
+| `POST /api/voice/turn` — *"Mujhe Patna mein O negative blood chahiye"* | `200` SSE: `{"type":"done","toolCalls":[{"name":"search_blood_donors","arguments":"{\"area\":\"Patna\",\"bloodGroup\":\"O-\"}"}],"elapsedMs":3282}` — a **real Gemini function call in ~3.3 s**, exactly the brief's §3 example |
+| `GET /api/facilities/search?q=Patna&limit=3` | `200` — genuine OpenStreetMap results (`origin.formatted = "Patna, Patna Rural, Patna, Bihar, India"`, `source: "Nominatim (OpenStreetMap)"`) |
+| `GET /api/blood/sources` | `503` `DB_NOT_CONFIGURED` — honest, because no `DATABASE_URL` is set on the project |
+| `GET /api/definitely-not-real` | `404 {"error":"Unknown API route."}` |
+| `GET /` | `200` HTML — the app shell |
+
+So in production today: **Medi Voice, the AI Doctor, and hospital/facility search
+are fully live**; the database-backed modules report `not_configured` rather than
+pretending. The frontend routes `/`, `/ai-doctor`, `/blood-bank` and `/sos`
+return `200`, and the served bundle contains the Medi Voice code (`Start Voice
+Consultation`, `open_emergency_sos`, `mujhe madad chahiye`).
 
 ### 11.5 Remaining limitations for this increment
 
-1. **The AI assistant needs the Node API hosted.** The key is configured in
-   Vercel, but with no serverless function the Vercel URLs still 404 on
-   `/api/*`. Hosting `server/` (plus `DATABASE_URL` for the DB-backed modules) is
-   the remaining step (§11.4).
+1. **The DB-backed modules have no database on Vercel.** The AI assistant itself
+   is live (the API is hosted, §11.4). What is missing in production is a
+   `DATABASE_URL`: the supplied Vercel token is project/team scoped and cannot
+   provision a Marketplace Postgres, so Blood, Ambulance, E-UPCHAR, Emergency,
+   Locker and Family routes report `not_configured`/`503` there. Setting
+   `DATABASE_URL` is the one remaining step to light them up.
 2. **`liveAudio: false`.** Real-time bidirectional audio is not implemented; the
    browser's own speech recognition and synthesis are the audio path, and the
    server reports this honestly rather than claiming Live API support. Note the
