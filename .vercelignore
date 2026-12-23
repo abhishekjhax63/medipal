@@ -1,0 +1,13 @@
+# Keep local secret env files off Vercel's build machines.
+#
+# `.env` is deliberately NOT ignored: Vite reads it at build time and every value
+# in it is public by design (the `VITE_`-prefixed ids that ship in the bundle).
+# `.env.server` and `.env.local` hold real credentials and must never be uploaded.
+.env.server
+.env.local
+.env.*.local
+
+# The native Android project (and the CLI's own state) play no part in the web
+# deployment and would only bloat the upload.
+android
+.vercel
